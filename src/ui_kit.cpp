@@ -1,4 +1,5 @@
 #include "ui_kit.h"
+#include "font_catalog.h"
 #include "platform.h"
 
 #include <algorithm>
@@ -169,37 +170,127 @@ void appendPoints(std::vector<ImVec2>& dst, const std::vector<ImVec2>& src, bool
 
 } // namespace
 
-Fonts loadFonts()
+Fonts loadFonts(const FontPreferences& preferences)
 {
     ImGuiIO& io = ImGui::GetIO();
-    const std::string pingfang_path = platform::pingFangFontPath();
+    io.Fonts->ClearFonts();
 
-    auto addFace = [&](const std::string& path, ImU32 face) -> ImFont* {
-        if (path.empty() || ::access(path.c_str(), R_OK) != 0)
+    const std::string pingfang_path = platform::pingFangFontPath();
+    const char* hiragino_path = "/System/Library/Fonts/Hiragino Sans GB.ttc";
+    const bool has_pingfang = !pingfang_path.empty() && ::access(pingfang_path.c_str(), R_OK) == 0;
+    const bool has_hiragino = ::access(hiragino_path, R_OK) == 0;
+
+    auto readable = [](const std::string& path) {
+        return !path.empty() && ::access(path.c_str(), R_OK) == 0;
+    };
+
+    auto addFace = [&](const std::string& path, int face) -> ImFont* {
+        if (!readable(path))
             return nullptr;
         ImFontConfig config;
-        config.FontNo = face;
+        config.FontNo = static_cast<ImU32>(std::max(face, 0));
         return io.Fonts->AddFontFromFileTTF(path.c_str(), 16.0f, &config);
     };
 
-    Fonts fonts;
-    // PingFang.ttc 内的字体顺序：HK / MO / TC / SC；每套字重依次排列。
-    // SC Regular = 3，SC Semibold = 11。
-    fonts.regular = addFace(pingfang_path, 3);
-    fonts.bold = addFace(pingfang_path, 11);
+    auto addCustomFace = [&](const std::string& path, int face, const std::string& fallback_path,
+                             int fallback_face) -> ImFont* {
+        ImFont* font = addFace(path, face);
+        if (!font)
+            return nullptr;
+        // 自定义字体缺少的中文字形由系统字体补齐；同一张 face 不重复合并。
+        if (readable(fallback_path) && !(fallback_path == path && fallback_face == face)) {
+            ImFontConfig merge;
+            merge.FontNo = static_cast<ImU32>(std::max(fallback_face, 0));
+            merge.MergeMode = true;
+            io.Fonts->AddFontFromFileTTF(fallback_path.c_str(), 16.0f, &merge);
+        }
+        return font;
+    };
 
-    if (!fonts.regular || !fonts.bold) {
-        // 系统未提供苹方时退回冬青黑体，保证界面仍可显示中文。
-        const char* fallback = "/System/Library/Fonts/Hiragino Sans GB.ttc";
-        if (!fonts.regular)
-            fonts.regular = addFace(fallback, 0);
-        if (!fonts.bold)
-            fonts.bold = addFace(fallback, 2);
+    std::string default_regular_path;
+    std::string default_bold_path;
+    int default_regular_face = 0;
+    int default_bold_face = 0;
+
+    auto loadDefault = [&](int pingfang_face, int hiragino_face, std::string& used_path,
+                           int& used_face) -> ImFont* {
+        if (has_pingfang) {
+            if (ImFont* font = addFace(pingfang_path, pingfang_face)) {
+                used_path = pingfang_path;
+                used_face = pingfang_face;
+                return font;
+            }
+        }
+        if (has_hiragino) {
+            if (ImFont* font = addFace(hiragino_path, hiragino_face)) {
+                used_path = hiragino_path;
+                used_face = hiragino_face;
+                return font;
+            }
+        }
+        return nullptr;
+    };
+
+    ImFont* default_regular = loadDefault(3, 0, default_regular_path, default_regular_face);
+    ImFont* default_bold = loadDefault(11, 2, default_bold_path, default_bold_face);
+    if (!default_regular)
+        default_regular = io.Fonts->AddFontDefaultVector();
+    if (!default_bold)
+        default_bold = default_regular;
+
+    auto filenameOf = [](const std::string& path) {
+        const size_t slash = path.find_last_of('/');
+        const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+        return name.empty() ? path : name;
+    };
+    auto labelFor = [&](const std::string& path, int face, const std::string& fallback) {
+        if (path.empty())
+            return fallback;
+        const FontFileInfo info = inspectFontFile(path, 128);
+        return fontFaceDisplayLabel(info, face, info.error.empty() ? fallback : filenameOf(path));
+    };
+
+    // 自定义字体缺失字形时的中文兜底。
+    const std::string cjk_fallback_path = has_pingfang ? pingfang_path
+        : (has_hiragino ? std::string(hiragino_path) : std::string());
+    const int cjk_fallback_regular_face = has_pingfang ? 3 : 0;
+    const int cjk_fallback_bold_face = has_pingfang ? 11 : 2;
+
+    Fonts fonts;
+    bool custom_failed = false;
+
+    ImFont* regular = nullptr;
+    if (preferences.regular.valid()) {
+        regular = addCustomFace(preferences.regular.path, preferences.regular.face, cjk_fallback_path,
+                                cjk_fallback_regular_face);
+        if (regular)
+            fonts.regular_label = labelFor(preferences.regular.path, preferences.regular.face, filenameOf(preferences.regular.path));
+        else
+            custom_failed = true;
     }
-    if (!fonts.regular)
-        fonts.regular = io.Fonts->AddFontDefaultVector();
-    if (!fonts.bold)
-        fonts.bold = fonts.regular;
+    if (!regular) {
+        regular = default_regular;
+        fonts.regular_label = labelFor(default_regular_path, default_regular_face, "系统默认 · Regular");
+    }
+
+    ImFont* bold = nullptr;
+    if (preferences.bold.valid()) {
+        bold = addCustomFace(preferences.bold.path, preferences.bold.face, cjk_fallback_path,
+                             cjk_fallback_bold_face);
+        if (bold)
+            fonts.bold_label = labelFor(preferences.bold.path, preferences.bold.face, filenameOf(preferences.bold.path));
+        else
+            custom_failed = true;
+    }
+    if (!bold) {
+        bold = default_bold;
+        fonts.bold_label = labelFor(default_bold_path, default_bold_face, "系统默认 · Semibold");
+    }
+
+    fonts.regular = regular;
+    fonts.bold = bold;
+    if (custom_failed)
+        fonts.notice = "自定义字体不可用，已使用默认字体";
     io.FontDefault = fonts.regular;
     return fonts;
 }
@@ -520,6 +611,11 @@ void icon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 col
         appendPoints(shoulders, bezier(P(-0.38f, 0.42f), P(-0.36f, 0.10f), P(-0.18f, 0.08f), P(0.0f, 0.08f), 8), false);
         appendPoints(shoulders, bezier(P(0.0f, 0.08f), P(0.18f, 0.08f), P(0.36f, 0.10f), P(0.38f, 0.42f), 8));
         addPolyline(draw_list, shoulders, color, std::max(1.3f, stroke * 0.85f));
+        break;
+    }
+    case Icon::Type: {
+        addPolyline(draw_list, {P(-0.36f, 0.40f), P(0.0f, -0.42f), P(0.36f, 0.40f)}, color, stroke);
+        addPolyline(draw_list, {P(-0.22f, 0.12f), P(0.22f, 0.12f)}, color, stroke);
         break;
     }
     }

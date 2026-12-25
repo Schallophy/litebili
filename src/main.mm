@@ -11,11 +11,13 @@
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_metal.h"
+#include "platform.h"
 #include "texture_cache.h"
 #include "ui_kit.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 
 namespace {
 
@@ -77,7 +79,8 @@ int main(int, char**)
     ns_window.backgroundColor = [NSColor colorWithSRGBRed:17.0 / 255.0 green:23.0 / 255.0 blue:34.0 / 255.0 alpha:1.0];
     ns_window.movableByWindowBackground = NO;
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-    [NSApp activateIgnoringOtherApps:YES];
+    if (std::getenv("LITEBILI_NO_ACTIVATE") == nullptr)
+        [NSApp activateIgnoringOtherApps:YES];
 
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     if (!device) {
@@ -114,7 +117,8 @@ int main(int, char**)
     ImGui_ImplGlfw_InitForOther(window, true);
     ImGui_ImplMetal_Init(device);
 
-    ui::Fonts fonts = ui::loadFonts();
+    const FontPreferences font_preferences = loadFontPreferences(platform::appSupportDir());
+    ui::Fonts fonts = ui::loadFonts(font_preferences);
     if (!fonts.regular || !fonts.bold) {
         std::fprintf(stderr, "litebili: failed to load fonts\n");
         ImGui_ImplMetal_Shutdown();
@@ -132,7 +136,7 @@ int main(int, char**)
 
     @autoreleasepool {
         TextureCache textures((__bridge void*)device);
-        App app(textures, fonts);
+        App app(textures, fonts, font_preferences);
 
         while (!glfwWindowShouldClose(window)) {
             @autoreleasepool {
@@ -176,6 +180,12 @@ int main(int, char**)
                 [encoder endEncoding];
                 [command_buffer presentDrawable:drawable];
                 [command_buffer commit];
+
+                FontPreferences reload_preferences;
+                if (app.takeFontReload(reload_preferences)) {
+                    ui::Fonts reloaded = ui::loadFonts(reload_preferences);
+                    app.applyFonts(reloaded);
+                }
             }
         }
     }

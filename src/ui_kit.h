@@ -1,5 +1,6 @@
 #pragma once
 
+#include "font_prefs.h"
 #include "imgui.h"
 
 #include <algorithm>
@@ -14,11 +15,14 @@ inline ImVec2 operator*(ImVec2 a, float s) { return ImVec2(a.x * s, a.y * s); }
 namespace ui {
 
 struct Fonts {
-    ImFont* regular = nullptr; // PingFang SC Regular
-    ImFont* bold = nullptr;    // PingFang SC Semibold
+    ImFont* regular = nullptr; // 正文字重
+    ImFont* bold = nullptr;    // 加粗字重
+    std::string regular_label; // 当前生效字体（用于设置界面展示）
+    std::string bold_label;
+    std::string notice;        // 非空表示发生了回退，需要在界面上提示
 };
 
-Fonts loadFonts();
+Fonts loadFonts(const FontPreferences& preferences);
 
 // 调色板：深墨蓝侧栏 + 冷雾白画布 + 青 / 粉两枚高饱和强调色。
 namespace color {
@@ -77,6 +81,7 @@ enum class Icon {
     Check,
     Alert,
     User,
+    Type,
 };
 
 // --- 字体与光学字号 ---

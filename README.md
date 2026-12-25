@@ -1,8 +1,10 @@
 # litebili
 
-轻量、原生的 B 站 macOS 桌面客户端。使用 C++20、Dear ImGui 和 Metal 后端。
+轻量、原生的 B 站 macOS 桌面客户端。使用 C++20、Dear ImGui（FreeType 字体栅格化）和 Metal 后端。
 
-第一版只做两件事：**首页浏览** 和 **账号登录**。不内置网页视图，不依赖 Electron。
+第一版以 **首页浏览** 和 **账号登录** 为核心，并支持自定义界面字体。不内置网页视图，不依赖 Electron。
+
+![litebili 首页](docs/screenshots/home.png)
 
 
 ## 第一版功能
@@ -16,15 +18,26 @@
 - **扫码登录**：B 站官方二维码接口；轮询扫码 / 已扫码待确认 / 过期；成功后读取账号信息。
 - **会话保存**：登录 Cookie 只保存在本机 `~/Library/Application Support/litebili/session.json`（目录 `0700`、文件 `0600`），可退出登录清除。
 - **浏览体验**：封面与头像在后台下载并解码，UI 线程只上传 Metal 纹理；点击视频卡片在默认浏览器打开视频页。
+- **自定义字体**：侧栏“自定义字体”入口。正文与加粗字重可分别选择本机 TTF / OTF / TTC 文件；TTC / OTC 会列出字重供选择。界面文字由 FreeType 栅格化，自定义字体缺少的中文字形自动用苹方补齐；设置保存在本机并在下次启动时恢复。
 
 应用内播放、搜索、动态、收藏、评论、私信等不在第一版范围内。
+
+## 截图
+
+| 自定义字体 | 字重选择 |
+| --- | --- |
+| ![自定义字体](docs/screenshots/fonts.png) | ![字重选择](docs/screenshots/font-faces.png) |
+
+| 扫码登录 | 全站热门 |
+| --- | --- |
+| ![扫码登录](docs/screenshots/login.png) | ![全站热门](docs/screenshots/popular.png) |
 
 ## 构建与运行
 
 环境：macOS 13+、Xcode Command Line Tools、Homebrew。
 
 ```sh
-brew install glfw cmake ninja
+brew install glfw freetype cmake ninja
 make build      # RelWithDebInfo，生成 build/litebili.app
 make run        # 打开 build/litebili.app
 make test       # 构建并运行核心测试
@@ -42,8 +55,8 @@ make test       # 构建并运行核心测试
 依赖：
 
 - 系统提供：Metal / MetalKit / QuartzCore / Cocoa / ImageIO / CoreGraphics / libcurl / CommonCrypto。
-- Homebrew 提供：GLFW 3.3+。
-- 已随仓库放在 `third_party/`：Dear ImGui 1.93.1、nlohmann/json 3.11.3、QR Code generator 1.8.0。
+- Homebrew 提供：GLFW 3.3+、FreeType 2.13+。
+- 已随仓库放在 `third_party/`：Dear ImGui 1.93.1（含 FreeType 字体加载器）、nlohmann/json 3.11.3、QR Code generator 1.8.0。
 
 ## 快捷键
 
@@ -52,7 +65,7 @@ make test       # 构建并运行核心测试
 | 换一批 | `⌘R`（Windows 键位下也接受 `Ctrl+R`） |
 | 上一批 | `⌘←` |
 | 下一批 | `⌘→` |
-| 关闭登录弹窗 | `Esc` |
+| 关闭登录 / 字体弹窗 | `Esc` |
 | 键盘聚焦控件 | `Tab` / `Shift+Tab`，`Enter` 或空格触发 |
 
 ## 目录结构
@@ -63,10 +76,14 @@ src/
   app_impl.h               AppImpl 内部声明（控制器与绘制层共用）
   app_feed.cpp             首页批次控制器：启动、预载、翻批、换一批
   app_auth.cpp             账号验证、扫码登录、会话保存与失效
+  app_fonts.cpp            字体设置状态：选择、校验、保存、回退与重载请求
   app_ui_chrome.cpp        根窗口、侧栏、头像、Toast
   app_ui_home.cpp          首页排版、批次导航条、卡片网格、错误态
   app_ui_login.cpp         登录弹窗与二维码绘制
-  ui_kit.h / ui_kit.cpp    字体、调色板、图标、文字度量、Button 组件
+  app_ui_fonts.cpp         自定义字体弹窗：正文 / 加粗槽位与字重列表
+  ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、调色板、图标、Button 组件
+  font_catalog.*           FreeType 字体枚举与字重名称
+  font_prefs.*             自定义字体偏好序列化与本地文件
   batch_feed.h / .cpp      批次队列状态机（纯逻辑，无 UI / 网络依赖）
   bilibili.h / .cpp        B 站接口、WBI 签名、JSON 解析、轮询
   http.h / .cpp            libcurl 封装（响应头、超时、取消）
@@ -79,7 +96,7 @@ src/
 assets/                    AppIcon.icns 与 1024 源图（由脚本生成）
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
-  test_core.cpp            批次状态机、WBI、解析、会话存储
+  test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好存储、字体枚举
 docs/
   architecture.md          线程模型、状态机与登录流程
   batch-navigation.md      批次导航规格与边界行为
@@ -99,6 +116,7 @@ python3 scripts/generate_icon.py   # 需要 Pillow 与 macOS iconutil
 - 登录会话：`~/Library/Application Support/litebili/session.json`，包含 Cookie 与账号展示信息；只在本机保存。
 - 退出登录删除会话文件，并重置推荐队列；下一次未登录启动不会发送旧 Cookie。
 - 登录 Cookie 同时以 `0600` 权限保存；不要把该文件提交到仓库或分享给他人。
+- 自定义字体设置保存在 `~/Library/Application Support/litebili/font-settings.json`，只记录本机字体文件路径与字重索引；不复制字体文件。
 
 ## 本地检查开关
 
@@ -107,6 +125,10 @@ python3 scripts/generate_icon.py   # 需要 Pillow 与 macOS iconutil
 ```sh
 LITEBILI_TAB=popular ./build/litebili.app/Contents/MacOS/litebili     # 启动即进入全站热门
 LITEBILI_OPEN_LOGIN=1 ./build/litebili.app/Contents/MacOS/litebili    # 启动即打开扫码登录
+LITEBILI_OPEN_FONTS=1 ./build/litebili.app/Contents/MacOS/litebili    # 启动即打开自定义字体
+LITEBILI_OPEN_FONTS=faces ./build/litebili.app/Contents/MacOS/litebili  # 打开苹方字重选择页
+LITEBILI_TEST_FONT_RELOAD=1 ./build/litebili.app/Contents/MacOS/litebili # 首帧后触发一次字体热重载
+LITEBILI_NO_ACTIVATE=1 ./build/litebili.app/Contents/MacOS/litebili   # 后台启动，不抢焦点（截图 / 冒烟）
 ```
 
 ## 已知边界
@@ -115,6 +137,7 @@ LITEBILI_OPEN_LOGIN=1 ./build/litebili.app/Contents/MacOS/litebili    # 启动�
 - 推荐流条数、热门榜条数由接口决定；接口给的不足 8 条时，该批只显示实际条数。
 - 登录成功后的真实账号读取与推荐刷新已按协议接入，但自动化测试不包含手机扫码确认这一步。
 - 第一版点击卡片会调用系统默认浏览器；应用内播放器留待后续版本。
+- 自定义字体只读取有 Unicode 字符映射的 TTF / OTF / TTC / OTC；彩色 emoji 与 SVG 字体的专门渲染、可变字体轴调节暂未支持。缺少的中文字形会回退到苹方。
 
 ## 许可
 

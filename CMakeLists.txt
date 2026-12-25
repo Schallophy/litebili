@@ -13,6 +13,7 @@ endif()
 find_package(Threads REQUIRED)
 find_package(CURL REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
+find_package(Freetype REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
 set(QRCODEGEN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen)
@@ -29,13 +30,15 @@ add_library(litebili_core STATIC
     src/http.cpp
     src/bilibili.cpp
     src/storage.cpp
+    src/font_catalog.cpp
+    src/font_prefs.cpp
     src/image_loader.cpp
     src/image_decode_mac.mm
 )
 target_include_directories(litebili_core PUBLIC src)
 target_include_directories(litebili_core PRIVATE ${JSON_DIR})
 target_compile_options(litebili_core PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
-target_link_libraries(litebili_core PUBLIC CURL::libcurl Threads::Threads)
+target_link_libraries(litebili_core PUBLIC CURL::libcurl Threads::Threads Freetype::Freetype)
 target_link_libraries(litebili_core PUBLIC
     "-framework Foundation"
     "-framework ImageIO"
@@ -55,14 +58,15 @@ add_library(litebili_imgui STATIC
     ${IMGUI_DIR}/imgui_widgets.cpp
     ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
     ${IMGUI_DIR}/backends/imgui_impl_metal.mm
+    ${IMGUI_DIR}/misc/freetype/imgui_freetype.cpp
 )
 target_include_directories(litebili_imgui PUBLIC
     ${IMGUI_DIR}
     ${IMGUI_DIR}/backends
 )
-target_compile_definitions(litebili_imgui PUBLIC GLFW_INCLUDE_NONE)
+target_compile_definitions(litebili_imgui PUBLIC GLFW_INCLUDE_NONE IMGUI_ENABLE_FREETYPE)
 target_compile_options(litebili_imgui PRIVATE -Wno-deprecated-declarations -Wno-arc-bridge-casts-disallowed-in-nonarc)
-target_link_libraries(litebili_imgui PUBLIC glfw "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
+target_link_libraries(litebili_imgui PUBLIC glfw Freetype::Freetype "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
 
 # -----------------------------------------------------------------------------
 # App
@@ -75,9 +79,11 @@ add_executable(litebili MACOSX_BUNDLE
     src/app.cpp
     src/app_feed.cpp
     src/app_auth.cpp
+    src/app_fonts.cpp
     src/app_ui_chrome.cpp
     src/app_ui_home.cpp
     src/app_ui_login.cpp
+    src/app_ui_fonts.cpp
     src/ui_kit.cpp
     src/texture_cache.mm
     src/platform_mac.mm
@@ -97,6 +103,7 @@ target_link_libraries(litebili PRIVATE
     "-framework MetalKit"
     "-framework QuartzCore"
     "-framework CoreText"
+    "-framework UniformTypeIdentifiers"
 )
 foreach(source IN ITEMS src/main.mm src/texture_cache.mm src/platform_mac.mm)
     set_source_files_properties(${source} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

@@ -5,6 +5,8 @@
 #include "app.h"
 #include "batch_feed.h"
 #include "bilibili.h"
+#include "font_catalog.h"
+#include "font_prefs.h"
 #include "image_loader.h"
 #include "model.h"
 #include "platform.h"
@@ -153,7 +155,7 @@ inline constexpr ImU32 kAuthorDots[] = {
 };
 
 struct AppImpl {
-    AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref);
+    AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreferences font_prefs_ref);
 
     void update();
 
@@ -188,6 +190,16 @@ struct AppImpl {
     void tickLogin(double now);
     void completeLogin(const std::string& cookies, const UserProfile& profile);
 
+    // --- 字体设置 ---
+    void openFontDialog();
+    void closeFontDialog();
+    void openFontPicker(bool for_bold);
+    bool stageFontFile(const std::string& path, bool for_bold);
+    void resetFontSlot(bool for_bold);
+    void applyFontDraft();
+    bool takeFontReload(FontPreferences& out);
+    void applyFonts(const ui::Fonts& new_fonts);
+
     void showToast(const std::string& message, ImU32 accent);
     void drawToast(ImDrawList* dl, ImVec2 display, double now);
 
@@ -205,6 +217,9 @@ struct AppImpl {
     void drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width, float height, double now) const;
     void drawErrorState(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height);
     void drawLoginOverlay(ImVec2 display, double now);
+    void drawFontOverlay(ImVec2 display, double now);
+    void drawFontSlots(ImDrawList* dl, ImVec2 card_min, ImVec2 card_max, double now);
+    void drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_max, double now);
     bool drawQrCode(ImDrawList* dl, ImVec2 box_min, float box_size, const std::string& url, float alpha) const;
     void drawAvatar(ImDrawList* dl, ImVec2 center, float radius, ImU32 fallback_color);
 
@@ -249,6 +264,25 @@ struct AppImpl {
     std::string qr_error;
     double next_poll_at = 0.0;
     bool poll_in_flight = false;
+
+    // 字体设置
+    FontPreferences font_prefs;
+    bool font_reload_requested = false;
+    bool font_save_failed = false;
+    bool font_dialog_open = false;
+    enum class FontDialogPage {
+        Slots,
+        Faces,
+    };
+    FontDialogPage font_dialog_page = FontDialogPage::Slots;
+    FontPreferences font_draft;
+    std::string font_draft_regular_label;
+    std::string font_draft_bold_label;
+    std::string font_dialog_error;
+    FontFileInfo pending_font_file;
+    bool pending_font_for_bold = false;
+    int pending_font_face = -1;
+    float pending_font_scroll = 0.0f;
 
     // Toast
     std::string toast_message;

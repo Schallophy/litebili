@@ -5,11 +5,11 @@
 ```text
 main.mm（GLFW + Cocoa + Metal 窗口与渲染循环）
   └─ App / AppImpl
-       ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp
-       ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp
-       ├─ ui_kit：字体、颜色、图标、文字度量、Button 组件
+       ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp / app_fonts.cpp
+       ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp / app_ui_fonts.cpp
+       ├─ ui_kit：字体加载、语义光学字号、颜色、图标、文字度量、Button 组件
        ├─ ImageLoader → httpGet → ImageIO 解码 → TextureCache（Metal）
-       └─ litebili_core：BatchFeed / Bilibili 协议 / HTTP / 会话存储
+       └─ litebili_core：BatchFeed / Bilibili 协议 / HTTP / 会话存储 / 字体枚举与偏好
 ```
 
 - **litebili_core** 不依赖 ImGui 和窗口系统，可以单独运行测试。
@@ -70,13 +70,18 @@ tickLogin()  （每 ~2s，单飞）
 
 ## 文字与控件
 
-- 正文、标题、数字与品牌字标统一使用苹方（PingFang SC Regular / Semibold），通过 CoreText 按字体名定位系统字体文件，不依赖具体系统版本下的 AssetsV2 路径。
-- 页面只使用 `ui::type::*` 语义 token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
-- 控件不接受像素字号：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。
-- 若系统缺少苹方，加载器退回冬青黑体保证可用；所有 token 与排版路径保持不变。
-- ImGui 1.92+ 的动态字体系统按需栅格化字形，并用 framebuffer scale 自动适配 Retina。
-- `ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下、焦点环和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。
-- `wrapText()` 按词 / 汉字切分，行尾标点允许小幅悬挂，超过最大行数时在最后一行内省略。
+- **栅格化**：ImGui 通过 `IMGUI_ENABLE_FREETYPE` 使用 FreeType 加载器（`third_party/imgui/misc/freetype`）。ImGui 1.92+ 的动态字体按需栅格化字形，并按 framebuffer scale 适配 Retina。
+- **默认字体**：通过 CoreText 按字体名定位系统 `PingFang SC`，使用 Regular / Semibold 两个字重；不依赖固定 AssetsV2 路径。若系统缺少苹方，加载器退回冬青黑体，保证界面可用。
+- **语义光学字号**：页面只使用 `ui::type::*` token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
+- **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
+- **自定义字体**：
+  - 侧栏“自定义字体”打开设置弹窗，正文与加粗字重各有一个槽位，可分别指向不同字体文件与 face。
+  - 文件选择使用系统 `NSOpenPanel`，只接受 TTF / OTF / TTC / OTC。`font_catalog` 用 FreeType 枚举文件内具有 Unicode 字符映射的 face；多 face 文件进入字重选择页。
+  - 应用设置时写入 `font-settings.json`，主循环在下一帧前调用 `ui::loadFonts()`：`ClearFonts()` 后按顺序重新加载正文与加粗字体。ImGui 的字体纹理更新由 Metal 后端自动处理。
+  - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。
+  - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
+- **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下、焦点环和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。
+- **换行**：`wrapText()` 按词 / 汉字切分，行尾标点允许小幅悬挂，超过最大行数时在最后一行内省略。
 
 ## 错误与提示
 
@@ -94,3 +99,4 @@ tickLogin()  （每 ~2s，单飞）
 - WBI：混淆表、参数过滤、URL 编码、签名、推荐两段子请求的游标与首轮 / 重试 / 换一批 / 预载场景。
 - B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
+- 字体：偏好 JSON 往返、非法版本 / 负索引处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理。

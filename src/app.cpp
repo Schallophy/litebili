@@ -6,12 +6,13 @@
 #include <thread>
 #include <utility>
 
-AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref)
+AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreferences font_prefs_ref)
     : textures(textures_ref)
     , fonts(fonts_ref)
     , image_loader(4)
     , async_state(std::make_shared<AsyncState>())
     , data_dir(platform::appSupportDir())
+    , font_prefs(font_prefs_ref)
 {
     recommend_session.kind = FeedKind::Recommend;
     popular_session.kind = FeedKind::Popular;
@@ -19,12 +20,25 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref)
     recommend_session.recommend_cursor = makeRecommendCursor(now);
     loadStoredAccount();
     ensureSessionStarted(recommend_session);
+    if (!fonts.notice.empty())
+        showToast(fonts.notice, ui::color::Amber);
 
     // 本地截图 / 冒烟检查入口；正常启动不触发。
     if (const char* tab = std::getenv("LITEBILI_TAB"); tab && std::string(tab) == "popular")
         switchFeed(FeedKind::Popular);
     if (const char* login = std::getenv("LITEBILI_OPEN_LOGIN"); login && std::string(login) == "1")
         openLogin();
+    if (const char* fonts_dialog = std::getenv("LITEBILI_OPEN_FONTS"); fonts_dialog) {
+        const std::string mode = fonts_dialog;
+        if (mode == "1") {
+            openFontDialog();
+        } else if (mode == "faces") {
+            openFontDialog();
+            stageFontFile(platform::pingFangFontPath(), true);
+        }
+    }
+    if (const char* reload = std::getenv("LITEBILI_TEST_FONT_RELOAD"); reload && std::string(reload) == "1")
+        font_reload_requested = true;
 }
 
 FeedSession& AppImpl::activeSession()
@@ -173,12 +187,16 @@ void AppImpl::update()
     drainAsync();
 
     const double now = ImGui::GetTime();
-    if (login_open && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
-        closeLogin();
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        if (login_open)
+            closeLogin();
+        else if (font_dialog_open)
+            closeFontDialog();
+    }
     tickLogin(now);
 
     const bool command = io.KeySuper || io.KeyCtrl;
-    if (!login_open && command) {
+    if (!login_open && !font_dialog_open && command) {
         FeedSession& session = activeSession();
         if (ImGui::IsKeyPressed(ImGuiKey_R, false))
             onRefresh(session);
@@ -191,11 +209,13 @@ void AppImpl::update()
     drawRoot(now);
     if (login_open)
         drawLoginOverlay(io.DisplaySize, now);
+    else if (font_dialog_open)
+        drawFontOverlay(io.DisplaySize, now);
     drawToast(ImGui::GetForegroundDrawList(), io.DisplaySize, now);
 }
 
-App::App(TextureCache& textures, ui::Fonts fonts)
-    : impl_(std::make_unique<AppImpl>(textures, fonts))
+App::App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs)
+    : impl_(std::make_unique<AppImpl>(textures, fonts, font_prefs))
 {
 }
 
@@ -204,4 +224,14 @@ App::~App() = default;
 void App::update()
 {
     impl_->update();
+}
+
+bool App::takeFontReload(FontPreferences& out)
+{
+    return impl_->takeFontReload(out);
+}
+
+void App::applyFonts(const ui::Fonts& fonts)
+{
+    impl_->applyFonts(fonts);
 }

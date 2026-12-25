@@ -1,0 +1,144 @@
+#include "font_catalog.h"
+
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
+#include <algorithm>
+#include <cctype>
+#include <initializer_list>
+#include <utility>
+
+namespace {
+
+std::string lowerAscii(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
+        return static_cast<char>(std::tolower(ch));
+    });
+    return value;
+}
+
+bool containsAny(const std::string& text, std::initializer_list<const char*> needles)
+{
+    for (const char* needle : needles) {
+        if (text.find(needle) != std::string::npos)
+            return true;
+    }
+    return false;
+}
+
+int faceScore(const FontFaceInfo& face, bool for_bold)
+{
+    const std::string family = lowerAscii(face.family);
+    const std::string style = lowerAscii(face.style);
+    if (containsAny(style, {"italic", "oblique"}))
+        return -1000;
+
+    int score = 0;
+    if (containsAny(style, {"semibold", "demi bold", "demibold"}))
+        score += for_bold ? 9 : 1;
+    if (style.find("bold") != std::string::npos)
+        score += for_bold ? 8 : 1;
+    if (containsAny(style, {"heavy", "black"}))
+        score += for_bold ? 7 : 0;
+    if (style.find("medium") != std::string::npos)
+        score += 3;
+    if (containsAny(style, {"regular", "normal", "book", "roman"}))
+        score += for_bold ? 2 : 9;
+    if (style.find("w6") != std::string::npos)
+        score += for_bold ? 8 : 0;
+    if (style.find("w3") != std::string::npos)
+        score += for_bold ? 0 : 8;
+    if (containsAny(style, {"light", "thin", "ultralight"}))
+        score += for_bold ? -1 : 1;
+
+    if (containsAny(family, {" sc", "sc ", "hans", "cn", "简体", "简"}) || family.rfind("sc", 0) == 0)
+        score += 3;
+    if (containsAny(family, {" hk", " tc", " mo", "traditional", "繁"}) || family.rfind("hk", 0) == 0
+        || family.rfind("tc", 0) == 0 || family.rfind("mo", 0) == 0)
+        score -= 4;
+    return score;
+}
+
+} // namespace
+
+int preferredFontFaceIndex(const FontFileInfo& info, bool for_bold)
+{
+    if (info.faces.empty())
+        return -1;
+    int best_index = info.faces.front().index;
+    int best_score = -10000;
+    for (const FontFaceInfo& face : info.faces) {
+        const int score = faceScore(face, for_bold);
+        if (score > best_score) {
+            best_score = score;
+            best_index = face.index;
+        }
+    }
+    return best_index;
+}
+
+FontFileInfo inspectFontFile(const std::string& path, size_t max_faces)
+{
+    FontFileInfo info;
+    info.path = path;
+
+    FT_Library library = nullptr;
+    if (FT_Init_FreeType(&library) != 0) {
+        info.error = "FreeType 初始化失败";
+        return info;
+    }
+
+    auto finish = [&] {
+        if (library) {
+            FT_Done_FreeType(library);
+            library = nullptr;
+        }
+    };
+
+    FT_Face probe = nullptr;
+    if (path.empty() || FT_New_Face(library, path.c_str(), 0, &probe) != 0) {
+        info.error = "无法读取字体文件";
+        finish();
+        return info;
+    }
+    const long face_count = probe->num_faces;
+    FT_Done_Face(probe);
+    if (face_count <= 0) {
+        info.error = "字体文件里没有可用字重";
+        finish();
+        return info;
+    }
+
+    const long limit = static_cast<long>(std::min<size_t>(max_faces, static_cast<size_t>(face_count)));
+    for (long index = 0; index < limit; ++index) {
+        FT_Face face = nullptr;
+        if (FT_New_Face(library, path.c_str(), index, &face) != 0)
+            continue;
+        if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) == 0) {
+            FontFaceInfo entry;
+            entry.index = static_cast<int>(index);
+            entry.family = face->family_name ? face->family_name : "未命名字体";
+            entry.style = face->style_name ? face->style_name : "";
+            info.faces.push_back(std::move(entry));
+        }
+        FT_Done_Face(face);
+    }
+    if (info.faces.empty())
+        info.error = "字体不包含可用的 Unicode 字形";
+
+    finish();
+    return info;
+}
+
+std::string fontFaceDisplayLabel(const FontFileInfo& info, int face_index, const std::string& fallback)
+{
+    const auto it = std::find_if(info.faces.begin(), info.faces.end(), [&](const FontFaceInfo& face) {
+        return face.index == face_index;
+    });
+    if (it == info.faces.end())
+        return fallback;
+    if (it->style.empty())
+        return it->family;
+    return it->family + " " + it->style;
+}

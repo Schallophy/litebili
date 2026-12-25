@@ -1,5 +1,6 @@
 #pragma once
 
+#include "font_prefs.h"
 #include "ui_kit.h"
 
 #include <memory>
@@ -9,7 +10,7 @@ struct AppImpl;
 
 class App {
 public:
-    App(TextureCache& textures, ui::Fonts fonts);
+    App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs);
     ~App();
 
     App(const App&) = delete;
@@ -17,6 +18,10 @@ public:
 
     // 每帧在 ImGui::NewFrame() 之后、ImGui::Render() 之前调用。
     void update();
+
+    // 字体设置应用后由主循环在帧间重载字体。
+    bool takeFontReload(FontPreferences& out);
+    void applyFonts(const ui::Fonts& fonts);
 
 private:
     std::unique_ptr<AppImpl> impl_;

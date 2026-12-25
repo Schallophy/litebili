@@ -76,6 +76,22 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         y += 56.0f;
     }
 
+    // 自定义字体入口
+    {
+        ui::ButtonSpec font_spec;
+        font_spec.label = "自定义字体";
+        font_spec.leading_icon = ui::Icon::Type;
+        font_spec.style = ui::ButtonStyle::GhostDark;
+        font_spec.width = 184.0f;
+        font_spec.height = 40.0f;
+        font_spec.radius = 12.0f;
+        font_spec.tooltip = "选择正文字体与加粗字体";
+        const ui::ButtonResult font_button = ui::button(fonts, "##font_settings_button",
+                                                        ImVec2(14.0f, y + 8.0f), font_spec);
+        if (font_button.pressed)
+            openFontDialog();
+    }
+
     // 底部账号卡片
     const float card_w = 184.0f;
     const float card_x = 14.0f;

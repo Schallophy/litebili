@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <CoreText/CoreText.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #include "platform.h"
 
@@ -66,6 +67,32 @@ std::string pingFangFontPath()
             return candidate;
     }
     return {};
+}
+
+std::string chooseFontFile()
+{
+    @autoreleasepool {
+        NSOpenPanel* panel = [NSOpenPanel openPanel];
+        panel.canChooseFiles = YES;
+        panel.canChooseDirectories = NO;
+        panel.allowsMultipleSelection = NO;
+        panel.resolvesAliases = YES;
+        panel.prompt = @"选择";
+        panel.message = @"选择字体文件（TTF / OTF / TTC）";
+
+        NSMutableArray<UTType*>* types = [NSMutableArray array];
+        for (NSString* extension in @[@"ttf", @"otf", @"ttc", @"otc"]) {
+            UTType* type = [UTType typeWithFilenameExtension:extension];
+            if (type)
+                [types addObject:type];
+        }
+        if (types.count > 0)
+            panel.allowedContentTypes = types;
+
+        if ([panel runModal] != NSModalResponseOK || !panel.URL)
+            return {};
+        return std::string(panel.URL.path.UTF8String);
+    }
 }
 
 } // namespace platform

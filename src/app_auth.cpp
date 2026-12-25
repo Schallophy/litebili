@@ -62,7 +62,7 @@ void AppImpl::logout()
 
 void AppImpl::openLogin()
 {
-    if (login_open || profile.valid())
+    if (login_open || font_dialog_open || profile.valid())
         return;
     login_open = true;
     startQrGeneration();

@@ -1,11 +1,14 @@
 #include "batch_feed.h"
 #include "bilibili.h"
+#include "font_catalog.h"
+#include "font_prefs.h"
 #include "format.h"
 #include "storage.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -535,6 +538,84 @@ void testSessionSerialization()
     std::filesystem::remove_all(dir, ec);
 }
 
+void testFontPreferences()
+{
+    FontPreferences defaults;
+    const auto parsed_default = parseFontPreferences(serializeFontPreferences(defaults));
+    CHECK(parsed_default.has_value());
+    CHECK(parsed_default && *parsed_default == defaults);
+    CHECK(!defaults.hasCustom());
+
+    FontPreferences custom;
+    custom.regular.path = "/tmp/Regular.ttf";
+    custom.regular.face = 3;
+    custom.bold.path = "/tmp/Family.ttc";
+    custom.bold.face = 11;
+    CHECK(custom.hasCustom());
+    const auto parsed = parseFontPreferences(serializeFontPreferences(custom));
+    CHECK(parsed.has_value());
+    CHECK(parsed && *parsed == custom);
+
+    CHECK(!parseFontPreferences("not json").has_value());
+    CHECK(!parseFontPreferences(R"({"version":2,"regular":{},"bold":{}})").has_value());
+    const auto clamped = parseFontPreferences(R"({"version":1,"regular":{"path":"a.ttf","face":-4},"bold":{}})");
+    CHECK(clamped.has_value());
+    CHECK(clamped && clamped->regular.face == 0);
+    CHECK(clamped && !clamped->bold.valid());
+
+    std::error_code ec;
+    const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "litebili-test-fonts";
+    std::filesystem::remove_all(dir, ec);
+    CHECK(saveFontPreferences(dir.string(), custom));
+    CHECK(loadFontPreferences(dir.string()) == custom);
+    CHECK(!loadFontPreferences((dir / "missing").string()).hasCustom());
+    std::filesystem::remove_all(dir, ec);
+}
+
+void testFontCatalog()
+{
+    const FontFileInfo missing = inspectFontFile("/definitely/not/a/font-file.ttf");
+    CHECK(!missing.error.empty());
+    CHECK(missing.faces.empty());
+
+    std::error_code ec;
+    const std::filesystem::path bad_path = std::filesystem::temp_directory_path(ec) / "litebili-not-a-font.ttf";
+    {
+        std::ofstream out(bad_path, std::ios::binary | std::ios::trunc);
+        out << "this is not a font file";
+    }
+    const FontFileInfo bad = inspectFontFile(bad_path.string());
+    CHECK(!bad.error.empty());
+    CHECK(bad.faces.empty());
+    std::filesystem::remove(bad_path, ec);
+
+    FontFileInfo synthetic;
+    synthetic.faces = {
+        {0, "PingFang HK", "Semibold"},
+        {3, "PingFang SC", "Regular"},
+        {7, "PingFang SC", "Medium"},
+        {10, "PingFang TC", "Semibold"},
+        {11, "PingFang SC", "Semibold"},
+        {12, "PingFang SC", "Italic"},
+    };
+    CHECK(preferredFontFaceIndex(synthetic, false) == 3);
+    CHECK(preferredFontFaceIndex(synthetic, true) == 11);
+    CHECK(preferredFontFaceIndex(FontFileInfo{}, false) == -1);
+
+    const std::filesystem::path hiragino = "/System/Library/Fonts/Hiragino Sans GB.ttc";
+    if (std::filesystem::exists(hiragino, ec)) {
+        const FontFileInfo info = inspectFontFile(hiragino.string());
+        CHECK(info.error.empty());
+        CHECK(info.faces.size() >= 2);
+        if (!info.faces.empty()) {
+            const std::string label = fontFaceDisplayLabel(info, info.faces.front().index);
+            CHECK(!label.empty());
+            CHECK(label.find("Hiragino") != std::string::npos);
+            CHECK(fontFaceDisplayLabel(info, 9999, "fallback") == "fallback");
+        }
+    }
+}
+
 } // namespace
 
 int main()
@@ -556,6 +637,8 @@ int main()
         {"feed parsing", testFeedParsing},
         {"qr and nav parsing", testQrAndNavParsing},
         {"session serialization", testSessionSerialization},
+        {"font preferences", testFontPreferences},
+        {"font catalog", testFontCatalog},
     };
     for (const auto& test : tests) {
         const int before = g_failures;
