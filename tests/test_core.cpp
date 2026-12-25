@@ -4,7 +4,9 @@
 #include "font_prefs.h"
 #include "format.h"
 #include "storage.h"
+#include "tooltip_logic.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -671,6 +673,195 @@ void testFontCatalog()
     }
 }
 
+bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+bool nearSeconds(double a, double b) { return std::fabs(a - b) < 1e-9; }
+
+void testTooltipLogic()
+{
+    using namespace tooltip_logic;
+
+    // 系统延迟：毫秒原样换算；缺失或非法时才回退。
+    CHECK(normalizeDelayMs(500) == 500);
+    CHECK(normalizeDelayMs(1200) == 1200);
+    CHECK(normalizeDelayMs(0) == kFallbackDelayMs);
+    CHECK(normalizeDelayMs(-20) == kFallbackDelayMs);
+    CHECK(nearSeconds(hoverDelaySeconds(500), 0.5));
+    CHECK(nearSeconds(focusDelaySeconds(500), 0.12));
+    CHECK(nearSeconds(focusDelaySeconds(80), 0.08)); // 系统延迟更短时跟随系统
+    CHECK(nearSeconds(focusDelaySeconds(0), 0.12)); // 回退 1000ms，被键盘焦点上限截到 120ms
+
+    // 定位：默认上方居中。
+    const Placement above = placeTooltip(400.0f, 300.0f, 480.0f, 340.0f, 150.0f, 38.0f, 1000.0f, 700.0f);
+    CHECK(above.above);
+    CHECK(near(above.x, 365.0f));
+    CHECK(near(above.y, 254.0f));
+
+    // 上方空间不足：翻到下方。
+    const Placement below = placeTooltip(400.0f, 20.0f, 480.0f, 60.0f, 150.0f, 38.0f, 1000.0f, 700.0f);
+    CHECK(!below.above);
+    CHECK(near(below.x, 365.0f));
+    CHECK(near(below.y, 68.0f));
+
+    // 屏幕左右边缘：水平钳制在 8px 安全边距内。
+    const Placement right = placeTooltip(950.0f, 300.0f, 990.0f, 340.0f, 150.0f, 38.0f, 1000.0f, 700.0f);
+    CHECK(right.above);
+    CHECK(near(right.x, 842.0f));
+    const Placement left = placeTooltip(0.0f, 300.0f, 20.0f, 340.0f, 150.0f, 38.0f, 1000.0f, 700.0f);
+    CHECK(near(left.x, 8.0f));
+
+    // 贴顶且贴底：选空间更大的一侧并钳制进安全区。
+    const Placement bottom_clamp = placeTooltip(100.0f, 30.0f, 180.0f, 60.0f, 120.0f, 38.0f, 400.0f, 100.0f);
+    CHECK(!bottom_clamp.above);
+    CHECK(near(bottom_clamp.y, 54.0f));
+    const Placement top_clamp = placeTooltip(100.0f, 45.0f, 180.0f, 67.0f, 120.0f, 38.0f, 400.0f, 100.0f);
+    CHECK(top_clamp.above);
+    CHECK(near(top_clamp.y, 8.0f));
+
+    // 悬停：按系统延迟显示，期间保持 pending。
+    StateMachine hover;
+    hover.setSystemDelayMs(500);
+    CHECK(nearSeconds(hover.hoverDelay(), 0.5));
+    hover.update(0.0, true, 1, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(hover.phase() == Phase::HoverPending);
+    CHECK(!hover.visible());
+    hover.update(0.49, true, 1, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(!hover.visible());
+    hover.update(0.50, true, 1, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(hover.phase() == Phase::Visible);
+    CHECK(hover.id() == 1);
+
+    // 移动超过 4px 重新计时；4px 内的轻微抖动不打断。
+    StateMachine still;
+    still.setSystemDelayMs(500);
+    still.update(0.0, true, 7, Trigger::Hover, 50.0f, 50.0f);
+    still.update(0.20, true, 7, Trigger::Hover, 52.0f, 51.0f); // 位移约 2.24px
+    still.update(0.50, true, 7, Trigger::Hover, 52.0f, 51.0f);
+    CHECK(still.visible());
+
+    StateMachine moved;
+    moved.setSystemDelayMs(500);
+    moved.update(0.0, true, 7, Trigger::Hover, 100.0f, 100.0f);
+    moved.update(0.40, true, 7, Trigger::Hover, 102.0f, 101.0f);
+    CHECK(moved.phase() == Phase::HoverPending);
+    moved.update(0.41, true, 7, Trigger::Hover, 110.0f, 100.0f); // 超过阈值，从 0.41 重新计时
+    CHECK(moved.phase() == Phase::HoverPending);
+    moved.update(0.90, true, 7, Trigger::Hover, 110.0f, 100.0f); // 0.49s
+    CHECK(moved.phase() == Phase::HoverPending);
+    moved.update(0.92, true, 7, Trigger::Hover, 110.0f, 100.0f); // 0.51s
+    CHECK(moved.visible());
+
+    // 切换控件：旧提示立即取消，新控件从零开始计时。
+    StateMachine shown_switch;
+    shown_switch.setSystemDelayMs(500);
+    shown_switch.update(0.0, true, 1, Trigger::Hover, 100.0f, 100.0f);
+    shown_switch.update(0.50, true, 1, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(shown_switch.visible());
+    shown_switch.update(0.51, true, 2, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(shown_switch.phase() == Phase::HoverPending);
+    CHECK(shown_switch.id() == 2);
+    CHECK(!shown_switch.visible());
+    shown_switch.update(0.70, true, 2, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(!shown_switch.visible());
+    shown_switch.update(1.02, true, 2, Trigger::Hover, 100.0f, 100.0f);
+    CHECK(shown_switch.visible());
+    CHECK(shown_switch.id() == 2);
+
+    StateMachine pending_switch;
+    pending_switch.setSystemDelayMs(500);
+    pending_switch.update(0.0, true, 1, Trigger::Hover, 0.0f, 0.0f);
+    pending_switch.update(0.49, true, 1, Trigger::Hover, 0.0f, 0.0f);
+    pending_switch.update(0.49, true, 2, Trigger::Hover, 0.0f, 0.0f);
+    CHECK(pending_switch.phase() == Phase::HoverPending);
+    CHECK(pending_switch.id() == 2);
+    pending_switch.update(0.98, true, 2, Trigger::Hover, 0.0f, 0.0f); // 0.49s from switch
+    CHECK(!pending_switch.visible());
+    pending_switch.update(0.991, true, 2, Trigger::Hover, 0.0f, 0.0f); // 0.501s
+    CHECK(pending_switch.visible());
+
+    // 离开已显示的控件：保留 80ms 宽限，期间返回不闪烁，超时后隐藏。
+    StateMachine grace;
+    grace.setSystemDelayMs(500);
+    grace.update(0.0, true, 3, Trigger::Hover, 20.0f, 20.0f);
+    grace.update(0.50, true, 3, Trigger::Hover, 20.0f, 20.0f);
+    CHECK(grace.visible());
+    grace.update(0.60, false, 0, Trigger::Hover, 20.0f, 20.0f);
+    CHECK(grace.absent());
+    CHECK(grace.visible());
+    grace.update(0.65, true, 3, Trigger::Hover, 20.0f, 20.0f);
+    CHECK(!grace.absent());
+    CHECK(grace.visible());
+    grace.update(0.70, false, 0, Trigger::Hover, 20.0f, 20.0f); // 重新离开，从 0.70 计宽限
+    grace.update(0.77, false, 0, Trigger::Hover, 20.0f, 20.0f); // 70ms
+    CHECK(grace.visible());
+    grace.update(0.79, false, 0, Trigger::Hover, 20.0f, 20.0f); // 90ms > 80ms
+    CHECK(grace.phase() == Phase::Idle);
+    CHECK(!grace.visible());
+
+    // 还在等待延迟时短暂移出再回来：保留已累计的停留时间。
+    StateMachine pending_grace;
+    pending_grace.setSystemDelayMs(500);
+    pending_grace.update(0.0, true, 8, Trigger::Hover, 0.0f, 0.0f);
+    pending_grace.update(0.30, false, 0, Trigger::Hover, 0.0f, 0.0f);
+    CHECK(pending_grace.phase() == Phase::HoverPending);
+    CHECK(pending_grace.absent());
+    pending_grace.update(0.35, false, 0, Trigger::Hover, 0.0f, 0.0f);
+    CHECK(!pending_grace.visible());
+    pending_grace.update(0.37, true, 8, Trigger::Hover, 0.0f, 0.0f);
+    CHECK(!pending_grace.absent());
+    pending_grace.update(0.505, true, 8, Trigger::Hover, 0.0f, 0.0f);
+    CHECK(pending_grace.visible());
+
+    // 宽限超时后重置 pending，下次悬停重新计时。
+    StateMachine pending_expired;
+    pending_expired.setSystemDelayMs(500);
+    pending_expired.update(0.0, true, 9, Trigger::Hover, 0.0f, 0.0f);
+    pending_expired.update(0.30, false, 0, Trigger::Hover, 0.0f, 0.0f);
+    pending_expired.update(0.39, false, 0, Trigger::Hover, 0.0f, 0.0f); // 90ms
+    CHECK(pending_expired.phase() == Phase::Idle);
+    pending_expired.update(0.40, true, 9, Trigger::Hover, 0.0f, 0.0f);
+    CHECK(pending_expired.phase() == Phase::HoverPending);
+    pending_expired.update(0.70, true, 9, Trigger::Hover, 0.0f, 0.0f); // 0.30s
+    CHECK(!pending_expired.visible());
+    pending_expired.update(0.905, true, 9, Trigger::Hover, 0.0f, 0.0f); // 0.505s
+    CHECK(pending_expired.visible());
+
+    // 键盘焦点：短暂延迟后显示；鼠标接管同一个控件时重新按系统悬停延迟计时。
+    StateMachine focus;
+    focus.setSystemDelayMs(500);
+    CHECK(nearSeconds(focus.focusDelay(), 0.12));
+    focus.update(0.0, true, 11, Trigger::Focus, -1.0f, -1.0f);
+    CHECK(focus.phase() == Phase::FocusPending);
+    focus.update(0.119, true, 11, Trigger::Focus, -1.0f, -1.0f);
+    CHECK(!focus.visible());
+    focus.update(0.12, true, 11, Trigger::Focus, -1.0f, -1.0f);
+    CHECK(focus.visible());
+
+    StateMachine handoff;
+    handoff.setSystemDelayMs(500);
+    handoff.update(0.0, true, 12, Trigger::Focus, -1.0f, -1.0f);
+    handoff.update(0.05, true, 12, Trigger::Hover, 300.0f, 200.0f);
+    CHECK(handoff.phase() == Phase::HoverPending);
+    handoff.update(0.15, true, 12, Trigger::Hover, 300.0f, 200.0f);
+    CHECK(!handoff.visible());
+    handoff.update(0.551, true, 12, Trigger::Hover, 300.0f, 200.0f);
+    CHECK(handoff.visible());
+
+    // 取消立即生效，重新悬停从零计时。
+    StateMachine cancelled;
+    cancelled.setSystemDelayMs(500);
+    cancelled.update(0.0, true, 13, Trigger::Hover, 10.0f, 10.0f);
+    cancelled.update(0.50, true, 13, Trigger::Hover, 10.0f, 10.0f);
+    CHECK(cancelled.visible());
+    cancelled.cancel();
+    CHECK(cancelled.phase() == Phase::Idle);
+    cancelled.update(0.60, true, 13, Trigger::Hover, 10.0f, 10.0f);
+    CHECK(cancelled.phase() == Phase::HoverPending);
+    cancelled.update(1.09, true, 13, Trigger::Hover, 10.0f, 10.0f);
+    CHECK(!cancelled.visible());
+    cancelled.update(1.101, true, 13, Trigger::Hover, 10.0f, 10.0f);
+    CHECK(cancelled.visible());
+}
+
 } // namespace
 
 int main()
@@ -694,6 +885,7 @@ int main()
         {"session serialization", testSessionSerialization},
         {"font preferences", testFontPreferences},
         {"font catalog", testFontCatalog},
+        {"tooltip placement and timing", testTooltipLogic},
     };
     for (const auto& test : tests) {
         const int before = g_failures;

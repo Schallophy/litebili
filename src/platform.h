@@ -16,4 +16,7 @@ std::string pingFangFontPath();
 // 打开系统文件选择面板挑选字体文件；取消时返回空字符串。必须在主线程调用。
 std::string chooseFontFile();
 
+// 读取系统偏好 NSInitialToolTipDelay（毫秒）；未设置或非正数返回 0，由 UI 层回退默认值。
+int initialToolTipDelayMs();
+
 } // namespace platform

@@ -12,6 +12,7 @@
 #include "model.h"
 #include "platform.h"
 #include "texture_cache.h"
+#include "tooltip.h"
 #include "ui_kit.h"
 #include <algorithm>
 #include <chrono>

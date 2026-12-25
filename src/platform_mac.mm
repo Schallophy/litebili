@@ -95,4 +95,18 @@ std::string chooseFontFile()
     }
 }
 
+int initialToolTipDelayMs()
+{
+    @autoreleasepool {
+        // NSInitialToolTipDelay 以毫秒存储在全局偏好域；未设置时 AppKit 使用自身默认值。
+        id value = [[NSUserDefaults standardUserDefaults] objectForKey:@"NSInitialToolTipDelay"];
+        if ([value isKindOfClass:[NSNumber class]]) {
+            const long long milliseconds = [value longLongValue];
+            if (milliseconds > 0 && milliseconds <= 2147483647LL)
+                return static_cast<int>(milliseconds);
+        }
+        return 0;
+    }
+}
+
 } // namespace platform

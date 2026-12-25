@@ -87,6 +87,7 @@ add_executable(litebili MACOSX_BUNDLE
     src/app_ui_login.cpp
     src/app_ui_fonts.cpp
     src/ui_kit.cpp
+    src/tooltip.cpp
     src/texture_cache.mm
     src/platform_mac.mm
     ${QRCODEGEN_DIR}/qrcodegen.cpp

@@ -42,6 +42,8 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
     if (const char* reload = std::getenv("LITEBILI_TEST_FONT_RELOAD"); reload && std::string(reload) == "1")
         font_reload_requested = true;
 
+    // Tooltip 的悬停延迟跟随系统偏好，不在界面里写死。
+    ui::tooltip::setSystemDelayMs(platform::initialToolTipDelayMs());
     control_server.start();
 }
 
@@ -202,6 +204,7 @@ void AppImpl::handleControlCommands()
 
 void AppImpl::update()
 {
+    ui::tooltip::beginFrame();
     const ImGuiIO& io = ImGui::GetIO();
     char screen_buffer[32];
     std::snprintf(screen_buffer, sizeof(screen_buffer), "%d-%d",
@@ -236,6 +239,7 @@ void AppImpl::update()
         drawLoginOverlay(io.DisplaySize, now);
     else if (font_dialog_open)
         drawFontOverlay(io.DisplaySize, now);
+    ui::tooltip::draw(fonts, ImGui::GetForegroundDrawList(), io.DisplaySize, now);
     drawToast(ImGui::GetForegroundDrawList(), io.DisplaySize, now);
 }
 

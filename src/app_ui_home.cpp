@@ -71,7 +71,8 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     prev.width = 96.0f;
     prev.height = 36.0f;
     prev.enabled = feed.canGoPrev();
-    prev.tooltip = "上一批  ⌘←";
+    prev.tooltip.label = "上一批";
+    prev.tooltip.shortcut = "⌘ ←";
     if (ui::button(fonts, "##batch_prev", origin + ImVec2(4.0f, 4.0f), prev, now).pressed)
         onPrev(session);
 
@@ -83,7 +84,8 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     refresh.height = 36.0f;
     refresh.enabled = !feed.empty() && (!busy || refresh_spinning);
     refresh.busy = refresh_spinning;
-    refresh.tooltip = "换一批  ⌘R";
+    refresh.tooltip.label = "换一批";
+    refresh.tooltip.shortcut = "⌘ R";
     if (ui::button(fonts, "##batch_refresh", origin + ImVec2(102.0f, 4.0f), refresh, now).pressed)
         onRefresh(session);
 
@@ -95,7 +97,8 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     next.height = 36.0f;
     next.enabled = !feed.empty() && (!busy || next_spinning);
     next.busy = next_spinning;
-    next.tooltip = "下一批  ⌘→";
+    next.tooltip.label = "下一批";
+    next.tooltip.shortcut = "⌘ →";
     if (ui::button(fonts, "##batch_next", origin + ImVec2(212.0f, 4.0f), next, now).pressed)
         onNext(session);
 }
@@ -328,7 +331,8 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
     retry.style = ui::ButtonStyle::Primary;
     retry.width = 116.0f;
     retry.height = 40.0f;
-    retry.tooltip = "重新加载";
+    retry.tooltip.label = "重试";
+    retry.tooltip.detail = "重新加载当前列表";
     if (ui::button(fonts, "##feed_retry", ImVec2(cx - 58.0f, py + 204.0f), retry).pressed)
         showHomeError(session);
 }

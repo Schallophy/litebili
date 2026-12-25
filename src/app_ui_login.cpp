@@ -246,7 +246,9 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         close_spec.width = 32.0f;
         close_spec.height = 32.0f;
         close_spec.radius = 16.0f;
-        close_spec.tooltip = "关闭  Esc";
+        close_spec.tooltip.label = "关闭";
+        close_spec.tooltip.shortcut = "Esc";
+        close_spec.tooltip.icon = ui::Icon::Close;
         if (ui::button(fonts, "##login_close", ImVec2(card_max.x - 48.0f, card_min.y + 21.0f), close_spec).pressed)
             closeLogin();
     }

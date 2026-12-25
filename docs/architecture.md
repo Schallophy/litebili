@@ -7,7 +7,7 @@ main.mm（GLFW + Cocoa + Metal 窗口与渲染循环）
   └─ App / AppImpl
        ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp / app_fonts.cpp
        ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp / app_ui_fonts.cpp
-       ├─ ui_kit：字体加载、语义光学字号、颜色、图标、文字度量、Button 组件
+       ├─ ui_kit：字体加载、语义光学字号、颜色、图标、文字度量、Button 与 Tooltip 组件
        ├─ ImageLoader → httpGet → ImageIO 解码 → TextureCache（Metal）
        └─ litebili_core：BatchFeed / Bilibili 协议 / HTTP / 会话存储 / 字体枚举与偏好
 ```
@@ -97,6 +97,13 @@ tickLogin()  （每 ~2s，单飞）
   - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
 - **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下、焦点环和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。
+- **Tooltip**：
+  - `ButtonSpec::tooltip` 是结构化 `TooltipSpec`：`label` 主文案、`shortcut` 快捷键、`detail` 说明行、可选 `icon`。`shortcut` 用空格分隔多个键帽（如 `"⌘ ←"`），`Esc` 这类单词按键单独成一枚键帽。
+  - `ui::button()` 在命中测试后向 `ui::tooltip::submit()` 提交候选；`AppImpl::update()` 每帧先 `beginFrame()`，根界面与弹窗绘制完后、Toast 之前，在 Foreground draw list 上 `draw()` 至多一个提示。不创建 ImGui 窗口，不参与命中测试，不拦截鼠标或滚动。
+  - 悬停延迟读取 macOS 全局偏好 `NSInitialToolTipDelay`（毫秒）：`platform::initialToolTipDelayMs()` → `ui::tooltip::setSystemDelayMs()`；缺失或非正数时回退 1000ms，不在界面层写死。键盘导航聚焦（仅 `io.NavVisible` 时）使用 `min(系统延迟, 120ms)`；同一控件同时被鼠标悬停和聚焦时以悬停为准。
+  - 时间与定位逻辑在 `tooltip_logic.h` 的纯函数 / `StateMachine` 中：鼠标需在控件内移动不超过 4px 并停留满系统延迟；移动超阈值或切换控件都会重新计时，旧提示立即取消；离开控件保留 80ms 宽限，期间返回不闪烁，超时后隐藏；鼠标按键按下或应用失焦立即收起，按住期间不重新计时。绘制与候选存储只在 `tooltip.cpp`。
+  - 视觉：深墨圆角底、细描边、多层低透明度柔影；主文案 `Caption` 用 `RailText`，说明行 `Footnote` 用 `ModalMuted`，快捷键用 `Micro` 独立键帽；可选图标用 Cyan 强调。默认在控件上方居中，空间不足翻到下方，最后钳制在屏幕四边 8px 内。
+  - 快捷键里的 `⌘` 等符号不在苹方中：`loadFonts()` 把 `/System/Library/Fonts/Apple Symbols.ttf` 作为最后一级缺字回退合并到默认与自定义字体；与其他回退一样按路径共享只读映射。
 - **换行**：`wrapText()` 按词 / 汉字切分，行尾标点允许小幅悬挂，超过最大行数时在最后一行内省略。
 
 ## 错误与提示
@@ -116,3 +123,4 @@ tickLogin()  （每 ~2s，单飞）
 - B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
 - 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定。
+- Tooltip：系统延迟换算与缺失回退、键盘焦点延迟上限；上 / 下翻转与四边钳制；悬停满延迟显示、4px 静止阈值、移动 / 切换重计时、80ms 离开宽限、键盘焦点与鼠标接管、按下取消。

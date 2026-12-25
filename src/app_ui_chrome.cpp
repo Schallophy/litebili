@@ -85,7 +85,8 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         font_spec.width = 184.0f;
         font_spec.height = 40.0f;
         font_spec.radius = 12.0f;
-        font_spec.tooltip = "选择正文字体与加粗字体";
+        font_spec.tooltip.label = "自定义字体";
+        font_spec.tooltip.detail = "选择正文字体与加粗字体";
         const ui::ButtonResult font_button = ui::button(fonts, "##font_settings_button",
                                                         ImVec2(14.0f, y + 8.0f), font_spec);
         if (font_button.pressed)

@@ -178,7 +178,16 @@ ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled = tr
 
 void focusRing(ImDrawList* draw_list, ImVec2 p0, ImVec2 p1, float rounding, bool focused,
                ImU32 color = color::Cyan);
-void tooltip(std::string_view value);
+
+// 自绘 Tooltip 的结构化内容。shortcut 用空格分隔多个键帽，例如 "⌘ ←"。
+struct TooltipSpec {
+    std::string_view label;
+    std::string_view shortcut;
+    std::string_view detail;
+    Icon icon = Icon::None;
+
+    bool empty() const { return label.empty() && shortcut.empty() && detail.empty() && icon == Icon::None; }
+};
 
 // --- 控件：按钮 ---
 // 图标、文字、spinner、内边距、垂直居中、禁用 / hover / active / focus 都由组件自己处理。
@@ -202,7 +211,7 @@ struct ButtonSpec {
     float radius = 12.0f;
     bool enabled = true;
     bool busy = false;
-    std::string_view tooltip;
+    TooltipSpec tooltip;
 };
 
 struct ButtonResult {

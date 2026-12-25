@@ -78,7 +78,9 @@ void AppImpl::drawFontOverlay(ImVec2 display, double now)
     close_spec.width = 32.0f;
     close_spec.height = 32.0f;
     close_spec.radius = 16.0f;
-    close_spec.tooltip = "关闭  Esc";
+    close_spec.tooltip.label = "关闭";
+    close_spec.tooltip.shortcut = "Esc";
+    close_spec.tooltip.icon = ui::Icon::Close;
     if (ui::button(fonts, "##font_close", ImVec2(card_max.x - 48.0f, card_min.y + 22.0f), close_spec).pressed) {
         closeFontDialog();
         ImGui::End();
@@ -123,7 +125,8 @@ void AppImpl::drawFontSlots(ImDrawList* dl, ImVec2 card_min, ImVec2 card_max, do
     choose_spec.width = 220.0f;
     choose_spec.height = 40.0f;
     choose_spec.radius = 11.0f;
-    choose_spec.tooltip = "从本机选择 TTF / OTF / TTC / OTC";
+    choose_spec.tooltip.label = "选择字体文件";
+    choose_spec.tooltip.detail = "从本机选择 TTF / OTF / TTC / OTC";
     if (ui::button(fonts, "##font_choose", ImVec2(c0.x + 24.0f, c0.y + 174.0f), choose_spec, now).pressed)
         openFontPicker();
 

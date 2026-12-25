@@ -2,6 +2,7 @@
 #include "font_catalog.h"
 #include "imgui_freetype.h"
 #include "platform.h"
+#include "tooltip.h"
 
 #include <algorithm>
 #include <cmath>
@@ -246,21 +247,34 @@ Fonts loadFonts(const FontPreferences& preferences)
                                               static_cast<int>(file->size()), 16.0f, &config);
     };
 
+    // 合并到当前正在构建的字体：只补缺失字形，不覆盖主字体已有的字符。
+    auto mergeFace = [&](const std::string& path, int face) {
+        const std::shared_ptr<const FontFile> fallback = openFontFile(path);
+        if (!fallback)
+            return;
+        ImFontConfig merge = makeConfig(face, false);
+        merge.MergeMode = true;
+        io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(fallback->data()),
+                                       static_cast<int>(fallback->size()), 16.0f, &merge);
+    };
+
+    // 快捷键键帽里的 ⌘ / ⌥ 等符号不在中文字体里，由 Apple Symbols 补齐。
+    const char* symbols_path = "/System/Library/Fonts/Apple Symbols.ttf";
+    const bool has_symbols = ::access(symbols_path, R_OK) == 0;
+    auto mergeSymbols = [&](const std::string& base_path) {
+        if (has_symbols && base_path != symbols_path)
+            mergeFace(symbols_path, 0);
+    };
+
     auto addCustomFace = [&](const std::string& path, int face, const std::string& fallback_path,
                              int fallback_face, bool synthetic_bold) -> ImFont* {
         ImFont* font = addFace(path, face, synthetic_bold);
         if (!font)
             return nullptr;
         // 自定义字体缺少的中文字形由系统字体补齐；同一张 face 不重复合并。
-        if (!(fallback_path == path && fallback_face == face)) {
-            const std::shared_ptr<const FontFile> fallback = openFontFile(fallback_path);
-            if (fallback) {
-                ImFontConfig merge = makeConfig(fallback_face, false);
-                merge.MergeMode = true;
-                io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(fallback->data()),
-                                               static_cast<int>(fallback->size()), 16.0f, &merge);
-            }
-        }
+        if (!(fallback_path == path && fallback_face == face))
+            mergeFace(fallback_path, fallback_face);
+        mergeSymbols(path);
         return font;
     };
 
@@ -275,6 +289,7 @@ Fonts loadFonts(const FontPreferences& preferences)
             if (ImFont* font = addFace(pingfang_path, pingfang_face, false)) {
                 used_path = pingfang_path;
                 used_face = pingfang_face;
+                mergeSymbols(pingfang_path);
                 return font;
             }
         }
@@ -282,6 +297,7 @@ Fonts loadFonts(const FontPreferences& preferences)
             if (ImFont* font = addFace(hiragino_path, hiragino_face, false)) {
                 used_path = hiragino_path;
                 used_face = hiragino_face;
+                mergeSymbols(hiragino_path);
                 return font;
             }
         }
@@ -290,8 +306,10 @@ Fonts loadFonts(const FontPreferences& preferences)
 
     ImFont* default_regular = loadDefault(3, 0, default_regular_path, default_regular_face);
     ImFont* default_bold = loadDefault(11, 2, default_bold_path, default_bold_face);
-    if (!default_regular)
+    if (!default_regular) {
         default_regular = io.Fonts->AddFontDefaultVector();
+        mergeSymbols("");
+    }
     if (!default_bold)
         default_bold = default_regular;
 
@@ -715,15 +733,6 @@ void focusRing(ImDrawList* draw_list, ImVec2 p0, ImVec2 p1, float rounding, bool
                        color, rounding + 3.0f, 0, 2.0f);
 }
 
-void tooltip(std::string_view value)
-{
-    if (value.empty())
-        return;
-    ImGui::PushFont(ImGui::GetIO().FontDefault, type::Caption.size);
-    ImGui::SetTooltip("%.*s", static_cast<int>(value.size()), value.data());
-    ImGui::PopFont();
-}
-
 ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const ButtonSpec& spec, double time)
 {
     ButtonResult result;
@@ -850,8 +859,10 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     }
 
     focusRing(draw_list, pos, result.max, radius, result.focused, ui::color::Cyan);
-    if (hit.hovered && !spec.tooltip.empty() && !ImGui::GetIO().AppFocusLost)
-        tooltip(spec.tooltip);
+    if (!spec.tooltip.empty() && (hit.hovered || hit.focused)) {
+        ::ui::tooltip::submit(ImGui::GetItemID(), result.min, result.max, hit.hovered, hit.focused,
+                              spec.tooltip);
+    }
     return result;
 }
 
