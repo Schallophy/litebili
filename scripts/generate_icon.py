@@ -19,7 +19,7 @@ from PIL import Image, ImageChops, ImageDraw
 SIZE = 1024
 SS = 2  # supersampling factor for crisp anti-aliased edges
 
-BG = (20, 26, 39, 255)
+BG = (0, 0, 0, 255)
 WHITE = (248, 249, 252, 255)
 PINK = (255, 122, 158, 255)
 
