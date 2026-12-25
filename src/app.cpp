@@ -34,7 +34,7 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
             openFontDialog();
         } else if (mode == "faces") {
             openFontDialog();
-            stageFontFile(platform::pingFangFontPath(), true);
+            stageFontFile(platform::pingFangFontPath());
         }
     }
     if (const char* reload = std::getenv("LITEBILI_TEST_FONT_RELOAD"); reload && std::string(reload) == "1")

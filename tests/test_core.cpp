@@ -547,21 +547,25 @@ void testFontPreferences()
     CHECK(!defaults.hasCustom());
 
     FontPreferences custom;
-    custom.regular.path = "/tmp/Regular.ttf";
-    custom.regular.face = 3;
-    custom.bold.path = "/tmp/Family.ttc";
-    custom.bold.face = 11;
+    custom.path = "/tmp/Family.ttc";
+    custom.family = "PingFang SC";
     CHECK(custom.hasCustom());
     const auto parsed = parseFontPreferences(serializeFontPreferences(custom));
     CHECK(parsed.has_value());
     CHECK(parsed && *parsed == custom);
 
     CHECK(!parseFontPreferences("not json").has_value());
-    CHECK(!parseFontPreferences(R"({"version":2,"regular":{},"bold":{}})").has_value());
-    const auto clamped = parseFontPreferences(R"({"version":1,"regular":{"path":"a.ttf","face":-4},"bold":{}})");
-    CHECK(clamped.has_value());
-    CHECK(clamped && clamped->regular.face == 0);
-    CHECK(clamped && !clamped->bold.valid());
+    CHECK(!parseFontPreferences(R"({"version":1,"regular":{},"bold":{}})").has_value());
+    CHECK(!parseFontPreferences(R"({"version":2})").has_value());
+    const auto no_font = parseFontPreferences(R"({"version":2,"font":{}})");
+    CHECK(no_font.has_value());
+    CHECK(no_font && !no_font->hasCustom());
+    const auto named = parseFontPreferences(R"({"version":2,"font":{"path":"a.ttf","family":"Inter"}})");
+    CHECK(named.has_value());
+    CHECK(named && named->path == "a.ttf" && named->family == "Inter");
+    const auto empty_path = parseFontPreferences(R"({"version":2,"font":{"path":"","family":"Inter"}})");
+    CHECK(empty_path.has_value());
+    CHECK(empty_path && !empty_path->hasCustom() && empty_path->family.empty());
 
     std::error_code ec;
     const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "litebili-test-fonts";
@@ -597,10 +601,57 @@ void testFontCatalog()
         {10, "PingFang TC", "Semibold"},
         {11, "PingFang SC", "Semibold"},
         {12, "PingFang SC", "Italic"},
+        {20, "PingFang SC", "Bold"},
     };
     CHECK(preferredFontFaceIndex(synthetic, false) == 3);
     CHECK(preferredFontFaceIndex(synthetic, true) == 11);
     CHECK(preferredFontFaceIndex(FontFileInfo{}, false) == -1);
+
+    const auto families = listFontFamilies(synthetic);
+    CHECK(families.size() == 3);
+    CHECK(families.front().name == "PingFang HK");
+
+    // 选一次家族，自动得到正文与粗体。
+    const ResolvedFont sc = resolveFontFamily(synthetic, "PingFang SC");
+    CHECK(sc.valid);
+    CHECK(sc.family == "PingFang SC");
+    CHECK(sc.regular_face == 3);
+    CHECK(sc.regular_style == "Regular");
+    CHECK(sc.bold_face == 11);
+    CHECK(sc.bold_style == "Semibold");
+    CHECK(!sc.synthetic_bold);
+
+    const ResolvedFont automatic = resolveFontFamily(synthetic, "");
+    CHECK(automatic.valid);
+    CHECK(automatic.family == "PingFang SC");
+
+    // 家族只有常规体：粗体由 FreeType 合成。
+    FontFileInfo single;
+    single.faces = {{0, "Custom Sans", "Regular"}, {1, "Custom Sans", "Italic"}};
+    const ResolvedFont single_resolved = resolveFontFamily(single, "Custom Sans");
+    CHECK(single_resolved.valid);
+    CHECK(single_resolved.regular_face == 0);
+    CHECK(single_resolved.bold_face == -1);
+    CHECK(single_resolved.synthetic_bold);
+    CHECK(single_resolved.bold_style == "合成粗体");
+
+    // 同家族有真实 Bold 时直接使用，不再合成。
+    FontFileInfo pair;
+    pair.faces = {{0, "Inter", "Regular"}, {1, "Inter", "Bold"}};
+    const ResolvedFont pair_resolved = resolveFontFamily(pair, "Inter");
+    CHECK(pair_resolved.regular_face == 0);
+    CHECK(pair_resolved.bold_face == 1);
+    CHECK(!pair_resolved.synthetic_bold);
+    CHECK(pair_resolved.bold_style == "Bold");
+
+    // 只有粗体的文件：正文与加粗都用该 face，不重复加粗。
+    FontFileInfo bold_only;
+    bold_only.faces = {{0, "Display Bold", "Bold"}};
+    const ResolvedFont bold_resolved = resolveFontFamily(bold_only, "");
+    CHECK(bold_resolved.valid);
+    CHECK(bold_resolved.regular_face == 0);
+    CHECK(bold_resolved.bold_face == -1);
+    CHECK(!bold_resolved.synthetic_bold);
 
     const std::filesystem::path hiragino = "/System/Library/Fonts/Hiragino Sans GB.ttc";
     if (std::filesystem::exists(hiragino, ec)) {
@@ -613,6 +664,10 @@ void testFontCatalog()
             CHECK(label.find("Hiragino") != std::string::npos);
             CHECK(fontFaceDisplayLabel(info, 9999, "fallback") == "fallback");
         }
+        const ResolvedFont resolved = resolveFontFamily(info, "");
+        CHECK(resolved.valid);
+        CHECK(resolved.regular_face != resolved.bold_face);
+        CHECK(!resolved.synthetic_bold);
     }
 }
 

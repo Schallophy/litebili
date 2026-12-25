@@ -78,6 +78,98 @@ int preferredFontFaceIndex(const FontFileInfo& info, bool for_bold)
     return best_index;
 }
 
+std::vector<FontFamilyInfo> listFontFamilies(const FontFileInfo& info)
+{
+    std::vector<FontFamilyInfo> families;
+    for (const FontFaceInfo& face : info.faces) {
+        auto it = std::find_if(families.begin(), families.end(), [&](const FontFamilyInfo& family) {
+            return family.name == face.family;
+        });
+        if (it == families.end()) {
+            FontFamilyInfo family;
+            family.name = face.family;
+            family.faces.push_back(face);
+            families.push_back(std::move(family));
+        } else {
+            it->faces.push_back(face);
+        }
+    }
+    return families;
+}
+
+namespace {
+
+const FontFaceInfo* bestFaceInFamily(const FontFamilyInfo& family, bool for_bold)
+{
+    const FontFaceInfo* best = nullptr;
+    int best_score = -10000;
+    for (const FontFaceInfo& face : family.faces) {
+        const int score = faceScore(face, for_bold);
+        if (score > best_score) {
+            best_score = score;
+            best = &face;
+        }
+    }
+    return best;
+}
+
+} // namespace
+
+ResolvedFont resolveFontFamily(const FontFileInfo& info, const std::string& preferred_family)
+{
+    ResolvedFont result;
+    const std::vector<FontFamilyInfo> families = listFontFamilies(info);
+    if (families.empty())
+        return result;
+
+    const FontFamilyInfo* chosen = nullptr;
+    if (!preferred_family.empty()) {
+        const auto it = std::find_if(families.begin(), families.end(), [&](const FontFamilyInfo& family) {
+            return family.name == preferred_family;
+        });
+        if (it != families.end())
+            chosen = &*it;
+    }
+    if (!chosen) {
+        const int preferred_face = preferredFontFaceIndex(info, false);
+        for (const FontFamilyInfo& family : families) {
+            const bool contains = std::any_of(family.faces.begin(), family.faces.end(), [&](const FontFaceInfo& face) {
+                return face.index == preferred_face;
+            });
+            if (contains) {
+                chosen = &family;
+                break;
+            }
+        }
+    }
+    if (!chosen)
+        chosen = &families.front();
+
+    const FontFaceInfo* regular = bestFaceInFamily(*chosen, false);
+    const FontFaceInfo* bold = bestFaceInFamily(*chosen, true);
+    if (!regular)
+        return result;
+
+    result.valid = true;
+    result.family = chosen->name;
+    result.regular_face = regular->index;
+    result.regular_style = regular->style;
+
+    if (bold && bold->index != regular->index) {
+        result.bold_face = bold->index;
+        result.bold_style = bold->style;
+        return result;
+    }
+
+    // 家族只有一个字重（或只有斜体变体）时，使用 FreeType 合成粗体。
+    const std::string regular_style = lowerAscii(regular->style);
+    const bool already_bold = containsAny(regular_style, {"bold", "heavy", "black", "semibold", "demi", "w6"});
+    result.bold_face = -1;
+    result.synthetic_bold = !already_bold;
+    result.bold_style = already_bold ? regular->style : "合成粗体";
+    return result;
+}
+
 FontFileInfo inspectFontFile(const std::string& path, size_t max_faces)
 {
     FontFileInfo info;

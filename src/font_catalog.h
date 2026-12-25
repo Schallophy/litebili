@@ -16,6 +16,21 @@ struct FontFileInfo {
     std::string error;
 };
 
+struct FontFamilyInfo {
+    std::string name;
+    std::vector<FontFaceInfo> faces;
+};
+
+struct ResolvedFont {
+    bool valid = false;
+    std::string family;
+    std::string regular_style;
+    std::string bold_style;
+    int regular_face = -1; // 文件内 face 索引
+    int bold_face = -1;    // 同文件内的粗体 face；-1 表示 none / synthetic
+    bool synthetic_bold = false;
+};
+
 // 用 FreeType 枚举字体文件里可用的 Unicode 字重。支持 TTF / OTF / TTC / OTC。
 FontFileInfo inspectFontFile(const std::string& path, size_t max_faces = 128);
 
@@ -25,3 +40,10 @@ std::string fontFaceDisplayLabel(const FontFileInfo& info, int face_index, const
 // 在 TTC / OTC 里挑一个默认 face：优先同家族的常规体或粗体，简体优先于港繁。
 // 没有可用 face 时返回 -1。
 int preferredFontFaceIndex(const FontFileInfo& info, bool for_bold);
+
+// 按家族名分组，保留文件中首次出现的顺序。
+std::vector<FontFamilyInfo> listFontFamilies(const FontFileInfo& info);
+
+// 为一个字体家族解析正文 face 与粗体 face；家族内没有独立粗体时标记 synthetic_bold。
+// preferred_family 为空或找不到时，自动选择默认家族。
+ResolvedFont resolveFontFamily(const FontFileInfo& info, const std::string& preferred_family);

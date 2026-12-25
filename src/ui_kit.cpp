@@ -1,5 +1,6 @@
 #include "ui_kit.h"
 #include "font_catalog.h"
+#include "imgui_freetype.h"
 #include "platform.h"
 
 #include <algorithm>
@@ -184,17 +185,19 @@ Fonts loadFonts(const FontPreferences& preferences)
         return !path.empty() && ::access(path.c_str(), R_OK) == 0;
     };
 
-    auto addFace = [&](const std::string& path, int face) -> ImFont* {
+    auto addFace = [&](const std::string& path, int face, bool synthetic_bold) -> ImFont* {
         if (!readable(path))
             return nullptr;
         ImFontConfig config;
         config.FontNo = static_cast<ImU32>(std::max(face, 0));
+        if (synthetic_bold)
+            config.FontLoaderFlags |= ImGuiFreeTypeLoaderFlags_Bold;
         return io.Fonts->AddFontFromFileTTF(path.c_str(), 16.0f, &config);
     };
 
     auto addCustomFace = [&](const std::string& path, int face, const std::string& fallback_path,
-                             int fallback_face) -> ImFont* {
-        ImFont* font = addFace(path, face);
+                             int fallback_face, bool synthetic_bold) -> ImFont* {
+        ImFont* font = addFace(path, face, synthetic_bold);
         if (!font)
             return nullptr;
         // 自定义字体缺少的中文字形由系统字体补齐；同一张 face 不重复合并。
@@ -215,14 +218,14 @@ Fonts loadFonts(const FontPreferences& preferences)
     auto loadDefault = [&](int pingfang_face, int hiragino_face, std::string& used_path,
                            int& used_face) -> ImFont* {
         if (has_pingfang) {
-            if (ImFont* font = addFace(pingfang_path, pingfang_face)) {
+            if (ImFont* font = addFace(pingfang_path, pingfang_face, false)) {
                 used_path = pingfang_path;
                 used_face = pingfang_face;
                 return font;
             }
         }
         if (has_hiragino) {
-            if (ImFont* font = addFace(hiragino_path, hiragino_face)) {
+            if (ImFont* font = addFace(hiragino_path, hiragino_face, false)) {
                 used_path = hiragino_path;
                 used_face = hiragino_face;
                 return font;
@@ -257,38 +260,46 @@ Fonts loadFonts(const FontPreferences& preferences)
     const int cjk_fallback_bold_face = has_pingfang ? 11 : 2;
 
     Fonts fonts;
+    bool custom_ok = false;
     bool custom_failed = false;
 
-    ImFont* regular = nullptr;
-    if (preferences.regular.valid()) {
-        regular = addCustomFace(preferences.regular.path, preferences.regular.face, cjk_fallback_path,
-                                cjk_fallback_regular_face);
-        if (regular)
-            fonts.regular_label = labelFor(preferences.regular.path, preferences.regular.face, filenameOf(preferences.regular.path));
-        else
+    if (preferences.hasCustom()) {
+        const FontFileInfo info = inspectFontFile(preferences.path, 128);
+        const ResolvedFont resolved = info.error.empty()
+            ? resolveFontFamily(info, preferences.family) : ResolvedFont{};
+        if (resolved.valid) {
+            ImFont* regular = addCustomFace(preferences.path, resolved.regular_face, cjk_fallback_path,
+                                            cjk_fallback_regular_face, false);
+            ImFont* bold = nullptr;
+            if (resolved.bold_face >= 0) {
+                bold = addCustomFace(preferences.path, resolved.bold_face, cjk_fallback_path,
+                                     cjk_fallback_bold_face, false);
+            } else {
+                bold = addCustomFace(preferences.path, resolved.regular_face, cjk_fallback_path,
+                                     cjk_fallback_bold_face, resolved.synthetic_bold);
+            }
+            if (regular && bold) {
+                custom_ok = true;
+                fonts.regular = regular;
+                fonts.bold = bold;
+                const std::string regular_label = resolved.family
+                    + (resolved.regular_style.empty() ? "" : " " + resolved.regular_style);
+                const std::string bold_label = resolved.family
+                    + (resolved.bold_style.empty() ? "" : " " + resolved.bold_style);
+                fonts.regular_label = regular_label;
+                fonts.bold_label = bold_label;
+            }
+        }
+        if (!custom_ok)
             custom_failed = true;
-    }
-    if (!regular) {
-        regular = default_regular;
-        fonts.regular_label = labelFor(default_regular_path, default_regular_face, "系统默认 · Regular");
     }
 
-    ImFont* bold = nullptr;
-    if (preferences.bold.valid()) {
-        bold = addCustomFace(preferences.bold.path, preferences.bold.face, cjk_fallback_path,
-                             cjk_fallback_bold_face);
-        if (bold)
-            fonts.bold_label = labelFor(preferences.bold.path, preferences.bold.face, filenameOf(preferences.bold.path));
-        else
-            custom_failed = true;
-    }
-    if (!bold) {
-        bold = default_bold;
+    if (!custom_ok) {
+        fonts.regular = default_regular;
+        fonts.bold = default_bold;
+        fonts.regular_label = labelFor(default_regular_path, default_regular_face, "系统默认 · Regular");
         fonts.bold_label = labelFor(default_bold_path, default_bold_face, "系统默认 · Semibold");
     }
-
-    fonts.regular = regular;
-    fonts.bold = bold;
     if (custom_failed)
         fonts.notice = "自定义字体不可用，已使用默认字体";
     io.FontDefault = fonts.regular;
@@ -632,8 +643,8 @@ ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
     ButtonState state;
     ImGui::SetCursorScreenPos(pos);
     const bool activated = ImGui::InvisibleButton(id, size);
-    state.hovered = ImGui::IsItemHovered();
-    state.active = ImGui::IsItemActive();
+    state.hovered = !ImGui::GetIO().AppFocusLost && ImGui::IsItemHovered();
+    state.active = enabled && ImGui::IsItemActive();
     state.focused = ImGui::IsItemFocused();
     state.pressed = enabled && activated;
     if (enabled && state.hovered)
@@ -784,7 +795,7 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     }
 
     focusRing(draw_list, pos, result.max, radius, result.focused, ui::color::Cyan);
-    if (hit.hovered && !spec.tooltip.empty())
+    if (hit.hovered && !spec.tooltip.empty() && !ImGui::GetIO().AppFocusLost)
         tooltip(spec.tooltip);
     return result;
 }

@@ -75,9 +75,10 @@ tickLogin()  （每 ~2s，单飞）
 - **语义光学字号**：页面只使用 `ui::type::*` token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
 - **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
 - **自定义字体**：
-  - 侧栏“自定义字体”打开设置弹窗，正文与加粗字重各有一个槽位，可分别指向不同字体文件与 face。
-  - 文件选择使用系统 `NSOpenPanel`，只接受 TTF / OTF / TTC / OTC。`font_catalog` 用 FreeType 枚举文件内具有 Unicode 字符映射的 face；多 face 文件进入字重选择页。
-  - 应用设置时写入 `font-settings.json`，主循环在下一帧前调用 `ui::loadFonts()`：`ClearFonts()` 后按顺序重新加载正文与加粗字体。ImGui 的字体纹理更新由 Metal 后端自动处理。
+  - 侧栏“自定义字体”打开设置弹窗，用户只选择一个字体家族；正文与粗体字重由应用自动解析。
+  - 文件选择使用系统 `NSOpenPanel`，只接受 TTF / OTF / TTC / OTC。`font_catalog` 用 FreeType 枚举文件内具有 Unicode 字符映射的 face，按家族分组。单家族文件直接选中；多家族文件进入家族选择页。
+  - 每个家族内自动挑选常规与粗体 face；若家族只有常规字重（或仅斜体变体），则用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好文件只保存 `path` 与 `family`。
+  - 应用设置时写入 `font-settings.json`，主循环在下一帧前调用 `ui::loadFonts()`：`ClearFonts()` 后加载自定义字体家族。ImGui 的字体纹理更新由 Metal 后端自动处理。
   - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。
   - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
 - **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下、焦点环和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。
@@ -99,4 +100,4 @@ tickLogin()  （每 ~2s，单飞）
 - WBI：混淆表、参数过滤、URL 编码、签名、推荐两段子请求的游标与首轮 / 重试 / 换一批 / 预载场景。
 - B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
-- 字体：偏好 JSON 往返、非法版本 / 负索引处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理。
+- 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定。

@@ -63,6 +63,7 @@ add_library(litebili_imgui STATIC
 target_include_directories(litebili_imgui PUBLIC
     ${IMGUI_DIR}
     ${IMGUI_DIR}/backends
+    ${IMGUI_DIR}/misc/freetype
 )
 target_compile_definitions(litebili_imgui PUBLIC GLFW_INCLUDE_NONE IMGUI_ENABLE_FREETYPE)
 target_compile_options(litebili_imgui PRIVATE -Wno-deprecated-declarations -Wno-arc-bridge-casts-disallowed-in-nonarc)

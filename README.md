@@ -18,15 +18,15 @@
 - **扫码登录**：B 站官方二维码接口；轮询扫码 / 已扫码待确认 / 过期；成功后读取账号信息。
 - **会话保存**：登录 Cookie 只保存在本机 `~/Library/Application Support/litebili/session.json`（目录 `0700`、文件 `0600`），可退出登录清除。
 - **浏览体验**：封面与头像在后台下载并解码，UI 线程只上传 Metal 纹理；点击视频卡片在默认浏览器打开视频页。
-- **自定义字体**：侧栏“自定义字体”入口。正文与加粗字重可分别选择本机 TTF / OTF / TTC 文件；TTC / OTC 会列出字重供选择。界面文字由 FreeType 栅格化，自定义字体缺少的中文字形自动用苹方补齐；设置保存在本机并在下次启动时恢复。
+- **自定义字体**：侧栏“自定义字体”入口，从本机选择字体文件（TTF / OTF / TTC / OTC）。多家族文件只需选一次字体家族，应用会自动匹配家族内的常规与粗体字重；单字重字体由 FreeType 合成粗体。界面文字由 FreeType 栅格化，自定义字体缺少的中文字形自动用苹方补齐；设置保存在本机并在下次启动时恢复。
 
 应用内播放、搜索、动态、收藏、评论、私信等不在第一版范围内。
 
 ## 截图
 
-| 自定义字体 | 字重选择 |
+| 自定义字体 | 字体家族选择 |
 | --- | --- |
-| ![自定义字体](docs/screenshots/fonts.png) | ![字重选择](docs/screenshots/font-faces.png) |
+| ![自定义字体](docs/screenshots/fonts.png) | ![字体家族选择](docs/screenshots/font-families.png) |
 
 | 扫码登录 | 全站热门 |
 | --- | --- |
@@ -80,7 +80,7 @@ src/
   app_ui_chrome.cpp        根窗口、侧栏、头像、Toast
   app_ui_home.cpp          首页排版、批次导航条、卡片网格、错误态
   app_ui_login.cpp         登录弹窗与二维码绘制
-  app_ui_fonts.cpp         自定义字体弹窗：正文 / 加粗槽位与字重列表
+  app_ui_fonts.cpp         自定义字体弹窗：当前字体与字体家族列表
   ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、调色板、图标、Button 组件
   font_catalog.*           FreeType 字体枚举与字重名称
   font_prefs.*             自定义字体偏好序列化与本地文件
@@ -116,7 +116,7 @@ python3 scripts/generate_icon.py   # 需要 Pillow 与 macOS iconutil
 - 登录会话：`~/Library/Application Support/litebili/session.json`，包含 Cookie 与账号展示信息；只在本机保存。
 - 退出登录删除会话文件，并重置推荐队列；下一次未登录启动不会发送旧 Cookie。
 - 登录 Cookie 同时以 `0600` 权限保存；不要把该文件提交到仓库或分享给他人。
-- 自定义字体设置保存在 `~/Library/Application Support/litebili/font-settings.json`，只记录本机字体文件路径与字重索引；不复制字体文件。
+- 自定义字体设置保存在 `~/Library/Application Support/litebili/font-settings.json`，只记录本机字体文件路径与所选家族；不复制字体文件。
 
 ## 本地检查开关
 
@@ -126,7 +126,7 @@ python3 scripts/generate_icon.py   # 需要 Pillow 与 macOS iconutil
 LITEBILI_TAB=popular ./build/litebili.app/Contents/MacOS/litebili     # 启动即进入全站热门
 LITEBILI_OPEN_LOGIN=1 ./build/litebili.app/Contents/MacOS/litebili    # 启动即打开扫码登录
 LITEBILI_OPEN_FONTS=1 ./build/litebili.app/Contents/MacOS/litebili    # 启动即打开自定义字体
-LITEBILI_OPEN_FONTS=faces ./build/litebili.app/Contents/MacOS/litebili  # 打开苹方字重选择页
+LITEBILI_OPEN_FONTS=faces ./build/litebili.app/Contents/MacOS/litebili  # 打开苹方字体家族选择页
 LITEBILI_TEST_FONT_RELOAD=1 ./build/litebili.app/Contents/MacOS/litebili # 首帧后触发一次字体热重载
 LITEBILI_NO_ACTIVATE=1 ./build/litebili.app/Contents/MacOS/litebili   # 后台启动，不抢焦点（截图 / 冒烟）
 ```

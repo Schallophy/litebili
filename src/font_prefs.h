@@ -3,21 +3,12 @@
 #include <optional>
 #include <string>
 
-struct FontFaceRef {
-    std::string path;
-    int face = 0;
-
-    bool valid() const { return !path.empty() && face >= 0; }
-    bool operator==(const FontFaceRef& other) const { return path == other.path && face == other.face; }
-    bool operator!=(const FontFaceRef& other) const { return !(*this == other); }
-};
-
 struct FontPreferences {
-    FontFaceRef regular; // 空路径 = 默认字体
-    FontFaceRef bold;    // 空路径 = 默认加粗字体
+    std::string path;   // 空 = 使用默认字体
+    std::string family; // 字体家族名；空 = 自动选择文件中的默认家族
 
-    bool hasCustom() const { return regular.valid() || bold.valid(); }
-    bool operator==(const FontPreferences& other) const { return regular == other.regular && bold == other.bold; }
+    bool hasCustom() const { return !path.empty(); }
+    bool operator==(const FontPreferences& other) const { return path == other.path && family == other.family; }
     bool operator!=(const FontPreferences& other) const { return !(*this == other); }
 };
 

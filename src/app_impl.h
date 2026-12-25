@@ -193,9 +193,11 @@ struct AppImpl {
     // --- 字体设置 ---
     void openFontDialog();
     void closeFontDialog();
-    void openFontPicker(bool for_bold);
-    bool stageFontFile(const std::string& path, bool for_bold);
-    void resetFontSlot(bool for_bold);
+    void openFontPicker();
+    bool stageFontFile(const std::string& path);
+    void selectFontFamily(int family_index);
+    void resetFontDraft();
+    void refreshFontDraftLabels();
     void applyFontDraft();
     bool takeFontReload(FontPreferences& out);
     void applyFonts(const ui::Fonts& new_fonts);
@@ -276,12 +278,13 @@ struct AppImpl {
     };
     FontDialogPage font_dialog_page = FontDialogPage::Slots;
     FontPreferences font_draft;
-    std::string font_draft_regular_label;
-    std::string font_draft_bold_label;
+    std::string font_draft_family_label;
+    std::string font_draft_style_label;
+    std::string font_draft_source_label;
     std::string font_dialog_error;
     FontFileInfo pending_font_file;
-    bool pending_font_for_bold = false;
-    int pending_font_face = -1;
+    std::vector<FontFamilyInfo> pending_font_families;
+    int pending_font_family_index = -1;
     float pending_font_scroll = 0.0f;
 
     // Toast

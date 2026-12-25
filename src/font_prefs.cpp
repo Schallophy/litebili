@@ -9,38 +9,14 @@
 
 using json = nlohmann::json;
 
-namespace {
-
-FontFaceRef readFace(const json& object, const char* key)
-{
-    FontFaceRef ref;
-    if (!object.is_object() || !object.contains(key) || !object[key].is_object())
-        return ref;
-    const json& value = object[key];
-    if (value.contains("path") && value["path"].is_string())
-        ref.path = value["path"].get<std::string>();
-    if (value.contains("face") && value["face"].is_number_integer())
-        ref.face = value["face"].get<int>();
-    if (ref.face < 0)
-        ref.face = 0;
-    if (ref.path.empty())
-        return {};
-    return ref;
-}
-
-} // namespace
-
 std::string serializeFontPreferences(const FontPreferences& preferences)
 {
-    auto faceObject = [](const FontFaceRef& ref) {
-        if (!ref.valid())
-            return json::object();
-        return json{{"path", ref.path}, {"face", ref.face}};
-    };
+    json font = json::object();
+    if (preferences.hasCustom())
+        font = json{{"path", preferences.path}, {"family", preferences.family}};
     const json value = {
-        {"version", 1},
-        {"regular", faceObject(preferences.regular)},
-        {"bold", faceObject(preferences.bold)},
+        {"version", 2},
+        {"font", font},
     };
     return value.dump(2);
 }
@@ -50,12 +26,20 @@ std::optional<FontPreferences> parseFontPreferences(const std::string& text)
     json value = json::parse(text, nullptr, false);
     if (value.is_discarded() || !value.is_object())
         return std::nullopt;
-    if (!value.contains("version") || !value["version"].is_number_integer() || value["version"].get<int>() != 1)
+    if (!value.contains("version") || !value["version"].is_number_integer() || value["version"].get<int>() != 2)
+        return std::nullopt;
+
+    if (!value.contains("font") || !value["font"].is_object())
         return std::nullopt;
 
     FontPreferences preferences;
-    preferences.regular = readFace(value, "regular");
-    preferences.bold = readFace(value, "bold");
+    const json& font = value["font"];
+    if (font.contains("path") && font["path"].is_string())
+        preferences.path = font["path"].get<std::string>();
+    if (font.contains("family") && font["family"].is_string())
+        preferences.family = font["family"].get<std::string>();
+    if (preferences.path.empty())
+        preferences.family.clear();
     return preferences;
 }
 
