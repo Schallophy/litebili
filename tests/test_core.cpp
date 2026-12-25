@@ -1,0 +1,571 @@
+#include "batch_feed.h"
+#include "bilibili.h"
+#include "format.h"
+#include "storage.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+int g_failures = 0;
+
+#define CHECK(condition)                                                                           \
+    do {                                                                                           \
+        if (!(condition)) {                                                                        \
+            std::cerr << "  FAIL " << __FILE__ << ":" << __LINE__ << "  " << #condition << "\n"; \
+            ++g_failures;                                                                          \
+        }                                                                                          \
+    } while (false)
+
+std::vector<VideoItem> makeItems(int round, size_t count = 8)
+{
+    std::vector<VideoItem> items;
+    for (size_t i = 0; i < count; ++i) {
+        VideoItem v;
+        v.bvid = "BV" + std::to_string(round) + "_" + std::to_string(i);
+        v.title = "title";
+        items.push_back(std::move(v));
+    }
+    return items;
+}
+
+void testFormat()
+{
+    CHECK(formatCount(0) == "0");
+    CHECK(formatCount(9999) == "9999");
+    CHECK(formatCount(10000) == "1万");
+    CHECK(formatCount(12345) == "1.2万");
+    CHECK(formatCount(100000000) == "1亿");
+    CHECK(formatDuration(0) == "00:00");
+    CHECK(formatDuration(65) == "01:05");
+    CHECK(formatDuration(3661) == "1:01:01");
+    CHECK(trim("  a b \r\n") == "a b");
+    CHECK(lowerAscii("Set-Cookie") == "set-cookie");
+    CHECK(decodeHtmlEntities("A &amp; B &lt;3") == "A & B <3");
+    CHECK(formatDateLabel(1798156800).find("12月25日") != std::string::npos);
+}
+
+void testBatchInitialAndPrefetch()
+{
+    BatchFeed feed;
+    CHECK(feed.empty());
+    CHECK(feed.batchCount() == 0);
+    CHECK(feed.requestInitial());
+    CHECK(feed.pending() == FetchPurpose::InitialRound);
+    CHECK(!feed.requestInitial());
+
+    // 一轮 22 条由接口决定；每批只切 8 条（4 列 × 2 行），尾巴留在队列里。
+    CHECK(feed.onRoundArrived(makeItems(1, 22), FetchPurpose::InitialRound));
+    CHECK(feed.itemCount() == 22);
+    CHECK(feed.batchCount() == 3);
+    CHECK(feed.currentIndex() == 0);
+    CHECK(feed.currentItemCount() == 8);
+    CHECK(feed.itemInCurrentBatch(0)->bvid == "BV1_0");
+    CHECK(feed.itemInCurrentBatch(7)->bvid == "BV1_7");
+    CHECK(feed.itemInCurrentBatch(8) == nullptr);
+    CHECK(feed.roundSize() == 22);
+    CHECK(feed.aheadCount() == 14);
+
+    // 前方只剩 14 条 < 一轮 22 条：水位按整轮计算，立刻预载下一轮。
+    CHECK(!feed.nextRoundReady());
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+    CHECK(feed.isPrefetching());
+    CHECK(!feed.isBusy()); // 预载不阻塞窗口导航
+    CHECK(feed.pressNext() == NextDecision::MovedBuffered); // 有缓存的下批可立即翻
+    CHECK(feed.currentIndex() == 1);
+    CHECK(feed.aheadCount() == 6); // 相对当前批，下一轮还没落地
+
+    // 预载的一轮落地（22 条）只扩充队列，不改变当前窗口。
+    CHECK(feed.onRoundArrived(makeItems(2, 22), FetchPurpose::PrefetchNextRound));
+    CHECK(feed.itemCount() == 44);
+    CHECK(feed.batchCount() == 6);
+    CHECK(feed.currentIndex() == 1);
+    CHECK(feed.currentItemCount() == 8);
+    CHECK(feed.aheadCount() == 28); // 44 - (8 + 8)
+    CHECK(feed.nextRoundReady());   // 28 >= 22
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::None);
+}
+
+void testRefreshWaitsForPrefetch()
+{
+    BatchFeed feed;
+    feed.requestInitial();
+    feed.onRoundArrived(makeItems(1, 22), FetchPurpose::InitialRound);
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+
+    // 预载在飞时点“换一批”：进入排队，不取消预载，也不复用它当结果。
+    CHECK(feed.pressRefresh() == RefreshDecision::WaitingPending);
+    CHECK(feed.queuedAction() == QueuedAction::Refresh);
+    CHECK(feed.pending() == FetchPurpose::PrefetchNextRound);
+    CHECK(feed.isBusy());
+    CHECK(feed.pressRefresh() == RefreshDecision::Ignored);
+    CHECK(feed.pressNext() == NextDecision::Ignored);
+    CHECK(!feed.pressPrev());
+
+    // 预载落地：只入队，不切窗；pending 随即变成真正的新一轮“换一批”。
+    CHECK(feed.onRoundArrived(makeItems(2, 22), FetchPurpose::PrefetchNextRound));
+    CHECK(feed.queuedAction() == QueuedAction::None);
+    CHECK(feed.pending() == FetchPurpose::AppendNewBatch);
+    CHECK(feed.currentIndex() == 0);
+    CHECK(feed.itemCount() == 44);
+
+    // 新的一轮落地：在旧队列末尾追加，并落到包含第一批新内容的那一批。
+    // 旧队列 44 条，新内容从下标 44 开始，44 / 8 向下取整 = 第 5 批（下标从 0 起）。
+    CHECK(feed.onRoundArrived(makeItems(3, 22), FetchPurpose::AppendNewBatch));
+    CHECK(feed.itemCount() == 66);
+    CHECK(feed.batchCount() == 9);
+    CHECK(feed.currentIndex() == 5);
+    CHECK(feed.currentItemCount() == 8);
+    const VideoItem* first = feed.itemInCurrentBatch(0);
+    CHECK(first != nullptr && first->bvid == "BV2_18"); // 旧第 2 轮的尾巴
+    CHECK(feed.itemInCurrentBatch(3)->bvid == "BV2_21");
+    CHECK(feed.itemInCurrentBatch(4)->bvid == "BV3_0"); // 新内容从这里开始
+    CHECK(feed.aheadCount() == 18);
+    CHECK(!feed.nextRoundReady());
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+
+    // 没有在飞预载时，“换一批”直接启动新一轮。
+    BatchFeed idle;
+    idle.requestInitial();
+    idle.onRoundArrived(makeItems(1, 8), FetchPurpose::InitialRound);
+    CHECK(idle.roundSize() == 8);
+    CHECK(idle.pressRefresh() == RefreshDecision::StartRefresh);
+    CHECK(idle.pending() == FetchPurpose::AppendNewBatch);
+}
+
+void testNextAtTail()
+{
+    BatchFeed feed;
+    feed.requestInitial();
+    feed.onRoundArrived(makeItems(1, 22), FetchPurpose::InitialRound);
+    CHECK(feed.pressNext() == NextDecision::MovedBuffered);
+    CHECK(feed.pressNext() == NextDecision::MovedBuffered);
+    CHECK(feed.currentIndex() == 2);
+    CHECK(feed.currentItemCount() == 6); // 最后一批只有接口给的尾巴 6 条
+
+    // 末尾按“下一批”：按需追加一轮；新内容先补齐当前未满的一批。
+    CHECK(feed.pressNext() == NextDecision::StartExplicit);
+    CHECK(feed.pending() == FetchPurpose::AppendNextBatch);
+    CHECK(feed.onRoundArrived(makeItems(2, 22), FetchPurpose::AppendNextBatch));
+    CHECK(feed.currentIndex() == 2);
+    CHECK(feed.currentItemCount() == 8);
+    CHECK(feed.itemInCurrentBatch(5)->bvid == "BV1_21");
+    CHECK(feed.itemInCurrentBatch(6)->bvid == "BV2_0");
+    CHECK(feed.itemInCurrentBatch(7)->bvid == "BV2_1");
+    CHECK(feed.pressNext() == NextDecision::MovedBuffered);
+    CHECK(feed.currentIndex() == 3);
+}
+
+void testNextWaitsForTailPrefetch()
+{
+    // 接口第一轮只给 6 条（不足一批）。预载在飞时按“下一批”：
+    // 预载若只补齐当前批而没有开出下一批，就继续显式拉一轮。
+    BatchFeed feed;
+    feed.requestInitial();
+    CHECK(feed.onRoundArrived(makeItems(1, 6), FetchPurpose::InitialRound));
+    CHECK(feed.batchCount() == 1);
+    CHECK(feed.roundSize() == 6);
+    CHECK(feed.aheadCount() == 0);
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+    CHECK(feed.pressNext() == NextDecision::WaitingPending);
+    CHECK(feed.queuedAction() == QueuedAction::Next);
+
+    CHECK(feed.onRoundArrived(makeItems(2, 2), FetchPurpose::PrefetchNextRound));
+    CHECK(feed.itemCount() == 8);
+    CHECK(feed.batchCount() == 1);
+    CHECK(feed.currentIndex() == 0);
+    CHECK(feed.currentItemCount() == 8);
+    CHECK(feed.roundSize() == 6);
+    CHECK(feed.aheadCount() == 0);
+    // 没有缓存下一批，状态机已经把后续请求准备好。
+    CHECK(feed.pending() == FetchPurpose::AppendNextBatch);
+    CHECK(!feed.hasBufferedNext());
+
+    CHECK(feed.onRoundArrived(makeItems(3, 6), FetchPurpose::AppendNextBatch));
+    CHECK(feed.itemCount() == 14);
+    CHECK(feed.batchCount() == 2);
+    CHECK(feed.currentIndex() == 1); // 前 8 条刚好占满第 1 批，新内容落到第 2 批
+
+    // 预载落地后开出了下一批，直接翻过去，不额外发请求。
+    BatchFeed ready;
+    ready.requestInitial();
+    ready.onRoundArrived(makeItems(1, 8), FetchPurpose::InitialRound);
+    CHECK(ready.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+    CHECK(ready.pressNext() == NextDecision::WaitingPending);
+    CHECK(ready.queuedAction() == QueuedAction::Next);
+    CHECK(ready.onRoundArrived(makeItems(2, 8), FetchPurpose::PrefetchNextRound));
+    CHECK(ready.pending() == FetchPurpose::None);
+    CHECK(ready.currentIndex() == 1);
+    CHECK(ready.itemCount() == 16);
+}
+
+void testPrefetchKeepsWatermark()
+{
+    BatchFeed feed;
+    feed.requestInitial();
+    feed.onRoundArrived(makeItems(1, 8), FetchPurpose::InitialRound);
+    CHECK(feed.roundSize() == 8);
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+
+    // 预载只回来 5 条：还不够一轮的水位，需要继续预载下一轮。
+    CHECK(feed.onRoundArrived(makeItems(2, 5), FetchPurpose::PrefetchNextRound));
+    CHECK(feed.itemCount() == 13);
+    CHECK(feed.roundSize() == 8); // 水位取历轮最大值
+    CHECK(feed.aheadCount() == 5);
+    CHECK(!feed.nextRoundReady());
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+
+    // 再回来 12 条：水位升到 12，前方 17 条 >= 12，预载完成。
+    CHECK(feed.onRoundArrived(makeItems(3, 12), FetchPurpose::PrefetchNextRound));
+    CHECK(feed.itemCount() == 25);
+    CHECK(feed.roundSize() == 12);
+    CHECK(feed.aheadCount() == 17);
+    CHECK(feed.nextRoundReady());
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::None);
+}
+
+void testPrefetchFailureQueuesExplicitWork()
+{
+    BatchFeed feed;
+    feed.requestInitial();
+    feed.onRoundArrived(makeItems(1, 8), FetchPurpose::InitialRound);
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+    CHECK(feed.pressRefresh() == RefreshDecision::WaitingPending);
+    feed.onFetchFailed(FetchPurpose::PrefetchNextRound);
+    CHECK(feed.queuedAction() == QueuedAction::None);
+    CHECK(feed.pending() == FetchPurpose::AppendNewBatch);
+    CHECK(feed.itemCount() == 8);
+
+    BatchFeed next;
+    next.requestInitial();
+    next.onRoundArrived(makeItems(1, 8), FetchPurpose::InitialRound);
+    CHECK(next.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+    CHECK(next.pressNext() == NextDecision::WaitingPending);
+    next.onFetchFailed(FetchPurpose::PrefetchNextRound);
+    CHECK(next.queuedAction() == QueuedAction::None);
+    CHECK(next.pending() == FetchPurpose::AppendNextBatch);
+
+    // 显式请求失败：保留当前窗口，可再次发起。
+    next.onFetchFailed(FetchPurpose::AppendNextBatch);
+    CHECK(next.pending() == FetchPurpose::None);
+    CHECK(next.itemCount() == 8);
+    CHECK(next.currentIndex() == 0);
+    CHECK(next.pressNext() == NextDecision::StartExplicit);
+}
+
+void testDuplicatesAndHistoryWindow()
+{
+    BatchFeed feed;
+    feed.requestInitial();
+    feed.onRoundArrived(makeItems(1, 10), FetchPurpose::InitialRound);
+    CHECK(feed.batchCount() == 2);
+    CHECK(feed.roundSize() == 10);
+
+    // 整轮重复：不追加、不切窗、pending 清空；只有显式导航/换一批或成功落地后才再次预载。
+    CHECK(feed.maybePrefetchNextRound() == FetchPurpose::PrefetchNextRound);
+    CHECK(!feed.onRoundArrived(makeItems(1, 10), FetchPurpose::PrefetchNextRound));
+    CHECK(feed.itemCount() == 10);
+    CHECK(feed.batchCount() == 2);
+    CHECK(feed.currentIndex() == 0);
+    CHECK(feed.pending() == FetchPurpose::None);
+
+    // 一轮里混入已见内容的，只追加新的部分，水位按实际新增数更新。
+    std::vector<VideoItem> mixed = makeItems(2, 4);
+    mixed.push_back(makeItems(1, 1).front());
+    mixed.push_back(mixed.front()); // 轮内重复
+    CHECK(feed.pressRefresh() == RefreshDecision::StartRefresh);
+    CHECK(feed.onRoundArrived(mixed, FetchPurpose::AppendNewBatch));
+    CHECK(feed.itemCount() == 14);
+    CHECK(feed.batchCount() == 2);
+    CHECK(feed.currentIndex() == 1); // 新内容从下标 10 开始，10 / 8 向下取整 = 1
+    CHECK(feed.currentItemCount() == 6);
+    CHECK(feed.roundSize() == 10);
+    CHECK(feed.aheadCount() == 0);
+
+    // 队列上限：裁剪队头后，落点仍指向第一批新内容。
+    BatchFeed capped(8, 20);
+    capped.requestInitial();
+    capped.onRoundArrived(makeItems(1, 12), FetchPurpose::InitialRound); // 12
+    CHECK(capped.pressNext() == NextDecision::MovedBuffered);
+    CHECK(capped.currentIndex() == 1);
+    CHECK(capped.pressRefresh() == RefreshDecision::StartRefresh);
+    CHECK(capped.onRoundArrived(makeItems(2, 12), FetchPurpose::AppendNewBatch));
+    CHECK(capped.itemCount() == 20); // 24 - 4
+    CHECK(capped.batchCount() == 3);
+    CHECK(capped.currentIndex() == 1); // base = 12 - 4 = 8 → 批 1
+    CHECK(capped.currentItemCount() == 8);
+    CHECK(capped.items()[0].bvid == "BV1_4");  // 队头被裁掉 4 条
+    CHECK(capped.items()[8].bvid == "BV2_0"); // 新内容从窗口开头开始
+
+    // 显式追加的一轮全是旧内容时，允许同目的再试一次；首轮失败后也能重新请求。
+    BatchFeed retry;
+    retry.requestInitial();
+    retry.onRoundArrived(makeItems(1, 8), FetchPurpose::InitialRound);
+    CHECK(retry.pressRefresh() == RefreshDecision::StartRefresh);
+    CHECK(!retry.onRoundArrived(makeItems(1, 8), FetchPurpose::AppendNewBatch));
+    CHECK(retry.pending() == FetchPurpose::None);
+    CHECK(retry.retryAfterNoNewContent(FetchPurpose::AppendNewBatch));
+    CHECK(retry.pending() == FetchPurpose::AppendNewBatch);
+    retry.onFetchFailed(FetchPurpose::AppendNewBatch);
+    CHECK(retry.pending() == FetchPurpose::None);
+    CHECK(retry.itemCount() == 8);
+    CHECK(!retry.retryAfterNoNewContent(FetchPurpose::PrefetchNextRound));
+
+    BatchFeed first_failed;
+    CHECK(first_failed.requestInitial());
+    first_failed.onFetchFailed(FetchPurpose::InitialRound);
+    CHECK(first_failed.empty());
+    CHECK(first_failed.pending() == FetchPurpose::None);
+    CHECK(first_failed.requestInitial());
+}
+
+void testWbiAndRoundPlans()
+{
+    const std::string key = wbiMixinKeyFromUrls(
+        "https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png",
+        "https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png");
+    CHECK(key == "ea1db124af3c7062474693fa704f4ff8");
+    CHECK(percentEncode("a b!'()*~-_.") == "a%20b%21%27%28%29%2A~-_.");
+    const std::string signed_query = wbiSignedQuery(
+        {{"foo", "114"}, {"bar", "514"}, {"zab", "1919810"}}, key, 1702204169);
+    CHECK(signed_query == "bar=514&foo=114&wts=1702204169&zab=1919810&w_rid=8f6f2b5b3d485fe1886cec6a0be8c5d4");
+
+    RecommendCursor cursor = makeRecommendCursor(1000);
+    // 一轮推荐 = 两次子请求；重试会推进游标，首次尝试走 refresh，其后走 scroll。
+    const FeedRoundPlan plan = planRecommendRound(cursor, true, 4, "1440-900", 1000, 3);
+    CHECK(plan.kind == FeedKind::Recommend);
+    CHECK(plan.recommend_attempts.size() == 3);
+    const RcmdRequest& first = plan.recommend_attempts[0][0];
+    CHECK(first.fresh_type == 0);
+    CHECK(first.page_size == 10);
+    CHECK(first.fresh_idx == 0);
+    CHECK(first.fresh_idx_1h == 0);
+    CHECK(first.fetch_row == 1);
+    CHECK(first.brush == 0);
+    const RcmdRequest& second = plan.recommend_attempts[0][1];
+    CHECK(second.fresh_type == 4);
+    CHECK(second.page_size == 12);
+    CHECK(second.fresh_idx == 1);
+    CHECK(second.fetch_row == 4);
+    CHECK(second.brush == 1);
+    const RcmdRequest& retry_first = plan.recommend_attempts[1][0];
+    CHECK(retry_first.fresh_type == 4);
+    CHECK(retry_first.page_size == 12);
+    CHECK(retry_first.fresh_idx == 2);
+    CHECK(retry_first.fetch_row == 7);
+    CHECK(retry_first.brush == 2);
+
+    // 之后点“换一批”：首次子请求走 refresh（新 brush，row 从 1 开始），重试走 scroll。
+    const FeedRoundPlan refresh = planRecommendRound(cursor, true, 4, "1440-900", 1060, 3);
+    const RcmdRequest& refresh_first = refresh.recommend_attempts[0][0];
+    CHECK(refresh_first.fresh_type == 5);
+    CHECK(refresh_first.page_size == 10);
+    CHECK(refresh_first.fresh_idx == 6);
+    CHECK(refresh_first.fresh_idx_1h == 6);
+    CHECK(refresh_first.fetch_row == 1);
+    CHECK(refresh_first.brush == 0);
+    const RcmdRequest& refresh_second = refresh.recommend_attempts[0][1];
+    CHECK(refresh_second.fresh_type == 4);
+    CHECK(refresh_second.fresh_idx == 7);
+    CHECK(refresh_second.fetch_row == 4);
+    CHECK(refresh_second.brush == 6);
+    const RcmdRequest& refresh_retry = refresh.recommend_attempts[1][0];
+    CHECK(refresh_retry.fresh_type == 4);
+    CHECK(refresh_retry.page_size == 12);
+    CHECK(refresh_retry.fresh_idx == 8);
+    CHECK(refresh_retry.fetch_row == 7);
+    CHECK(refresh_retry.brush == 7);
+
+    // 预载/末尾追加：全部走 scroll。
+    const FeedRoundPlan prefetch = planRecommendRound(cursor, false, 4, "1440-900", 1100, 1);
+    CHECK(prefetch.recommend_attempts[0][0].fresh_type == 4);
+    CHECK(prefetch.recommend_attempts[0][0].fresh_idx == 12);
+
+    // 跨小时后 fresh_idx_1h 重新计数。
+    RecommendCursor hourly = makeRecommendCursor(1000);
+    const FeedRoundPlan first_hour = planRecommendRound(hourly, false, 4, "1440-900", 1000, 1);
+    CHECK(first_hour.recommend_attempts[0][0].fresh_idx_1h == 0);
+    const FeedRoundPlan next_hour = planRecommendRound(hourly, false, 4, "1440-900", 4700, 1);
+    CHECK(next_hour.recommend_attempts[0][0].fresh_idx_1h == 1); // reset to 0, then increment for each subrequest
+
+    int page = 1;
+    const FeedRoundPlan popular_first = planPopularRound(page);
+    CHECK(popular_first.kind == FeedKind::Popular);
+    CHECK(popular_first.popular_page == 1);
+    CHECK(page == 2);
+}
+
+const char* kRcmdJson = R"JSON({
+  "code": 0, "message": "0",
+  "data": { "item": [
+    {"id": 1, "bvid": "BV1xx", "goto": "av", "title": "A &amp; B", "pic": "http://i0.hdslb.com/bfs/archive/a.jpg",
+     "duration": 65, "pubdate": 1700000000, "owner": {"mid": 7, "name": "UP主", "face": "http://i0.hdslb.com/bfs/face/a.jpg"},
+     "stat": {"view": 12345, "danmaku": 67}, "rcmd_reason": {"content": "百万播放"}},
+    {"id": 2, "bvid": "", "goto": "ad", "title": "广告", "pic": "x"},
+    {"id": 3, "bvid": "BV1live", "goto": "live", "title": "直播", "pic": "x"},
+    {"id": 4, "bvid": "BV1yy", "goto": "av", "title": "第二条", "pic": "//i1.hdslb.com/bfs/archive/b.png@100w",
+     "duration": 3600, "owner": {"name": "作者二"}, "stat": {"view": 100000000, "danmaku": 5}}
+  ]}
+})JSON";
+
+const char* kPopularJson = R"JSON({
+  "code": 0, "message": "0",
+  "data": { "list": [
+    {"bvid": "BVpop", "title": "热门视频", "pic": "http://i0.hdslb.com/bfs/archive/p.jpg", "duration": 12,
+     "owner": {"mid": 1, "name": "极客"}, "stat": {"view": 999, "danmaku": 8}, "rcmd_reason": {"content": "大家都在看"}}
+  ]}
+})JSON";
+
+void testFeedParsing()
+{
+    FeedPage page = parseFeedResponse(FeedKind::Recommend, kRcmdJson, 8);
+    CHECK(page.error.empty());
+    CHECK(page.items.size() == 2);
+    CHECK(page.items[0].bvid == "BV1xx");
+    CHECK(page.items[0].title == "A & B");
+    CHECK(page.items[0].cover_url == "https://i0.hdslb.com/bfs/archive/a.jpg@480w_270h_1c.jpg");
+    CHECK(page.items[0].author == "UP主");
+    CHECK(page.items[0].views == 12345);
+    CHECK(page.items[0].danmaku == 67);
+    CHECK(page.items[0].reason == "百万播放");
+    CHECK(page.items[1].cover_url == "https://i1.hdslb.com/bfs/archive/b.png@480w_270h_1c.jpg");
+    CHECK(page.items[1].author_face.empty());
+
+    FeedPage popular = parseFeedResponse(FeedKind::Popular, kPopularJson, 8);
+    CHECK(popular.error.empty());
+    CHECK(popular.items.size() == 1);
+    CHECK(popular.items[0].bvid == "BVpop");
+    CHECK(popular.items[0].author == "极客");
+
+    FeedPage limited = parseFeedResponse(FeedKind::Recommend, kRcmdJson, 1);
+    CHECK(limited.items.size() == 1);
+
+    FeedPage limited_api = parseFeedResponse(FeedKind::Recommend, R"({"code":-352,"message":"风控校验失败"})", 8);
+    CHECK(limited_api.items.empty());
+    CHECK(limited_api.error.find("风控校验失败") != std::string::npos);
+    CHECK(!parseFeedResponse(FeedKind::Recommend, "not json", 8).error.empty());
+    CHECK(!parseFeedResponse(FeedKind::Recommend, "{}", 8).error.empty());
+    CHECK(!parseFeedResponse(FeedKind::Popular, R"({"code":0,"data":{"list":[]}})", 8).error.empty());
+}
+
+void testQrAndNavParsing()
+{
+    QrCodeData generated = parseQrGenerateResponse(
+        R"({"code":0,"data":{"url":"https://account.bilibili.com/h5/auth?key=abc","qrcode_key":"abc"}})");
+    CHECK(generated.error.empty());
+    CHECK(generated.key == "abc");
+    CHECK(generated.url.find("account.bilibili.com") != std::string::npos);
+    CHECK(!parseQrGenerateResponse(R"({"code":-400,"message":"请求错误"})").error.empty());
+
+    const std::vector<HttpHeader> cookies = {
+        {"Set-Cookie", "SESSDATA=abc%2Cdef; Path=/; Domain=.bilibili.com; HttpOnly"},
+        {"set-cookie", "bili_jct=csrf123; Path=/"},
+        {"Set-Cookie", "DedeUserID=42; Path=/; Max-Age=2592000"},
+        {"Content-Type", "application/json"},
+    };
+    CHECK(cookiesFromHeaders(cookies) == "SESSDATA=abc%2Cdef; bili_jct=csrf123; DedeUserID=42");
+
+    QrPollResult waiting = parseQrPollResponse(R"({"code":0,"data":{"code":86101,"message":"未扫码"}})", {});
+    CHECK(waiting.state == QrPollState::Waiting);
+    QrPollResult scanned = parseQrPollResponse(R"({"code":0,"data":{"code":86090,"message":"已扫码"}})", {});
+    CHECK(scanned.state == QrPollState::Scanned);
+    QrPollResult expired = parseQrPollResponse(R"({"code":0,"data":{"code":86038,"message":"二维码已失效"}})", {});
+    CHECK(expired.state == QrPollState::Expired);
+    QrPollResult confirmed = parseQrPollResponse(
+        R"({"code":0,"data":{"code":0,"url":"https://passport.biligame.com/x/passport-login/web/crossDomain?code=xx"}})", cookies);
+    CHECK(confirmed.state == QrPollState::Confirmed);
+    CHECK(confirmed.cookies.find("SESSDATA=") != std::string::npos);
+    CHECK(parseQrPollResponse(R"({"code":0,"data":{"code":0}})", {}).state == QrPollState::Error);
+    CHECK(parseQrPollResponse("garbage", {}).state == QrPollState::Error);
+
+    NavResult logged = parseNavResponse(
+        R"({"code":0,"data":{"isLogin":true,"mid":42,"uname":"小林","face":"http://i0.hdslb.com/bfs/face/u.jpg","level_info":{"current_level":5}}})");
+    CHECK(logged.state == NavState::LoggedIn);
+    CHECK(logged.profile.mid == 42);
+    CHECK(logged.profile.uname == "小林");
+    CHECK(logged.profile.face_url == "https://i0.hdslb.com/bfs/face/u.jpg");
+    CHECK(logged.profile.level == 5);
+
+    NavResult anonymous = parseNavResponse(R"({"code":-101,"message":"账号未登录","data":{"isLogin":false}})");
+    CHECK(anonymous.state == NavState::NotLoggedIn);
+    CHECK(parseNavResponse("{}").state == NavState::Error);
+}
+
+void testSessionSerialization()
+{
+    StoredSession session;
+    session.cookies = "SESSDATA=secret; bili_jct=token";
+    session.profile.mid = 42;
+    session.profile.uname = "小林";
+    session.profile.face_url = "https://example.com/a.jpg";
+    session.profile.level = 5;
+
+    const std::string text = serializeSession(session);
+    const auto parsed = deserializeSession(text);
+    CHECK(parsed.has_value());
+    if (parsed) {
+        CHECK(parsed->cookies == session.cookies);
+        CHECK(parsed->profile.mid == 42);
+        CHECK(parsed->profile.uname == "小林");
+        CHECK(parsed->profile.face_url == session.profile.face_url);
+        CHECK(parsed->profile.level == 5);
+    }
+    CHECK(!deserializeSession("not json").has_value());
+    CHECK(!deserializeSession("{}").has_value());
+    CHECK(!deserializeSession(R"({"version":2,"cookies":"a","user":{"mid":1,"uname":"x"}})").has_value());
+    CHECK(!deserializeSession(R"({"version":1,"cookies":"","user":{"mid":1,"uname":"x"}})").has_value());
+
+    std::error_code ec;
+    const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "litebili-test-session";
+    std::filesystem::remove_all(dir, ec);
+    CHECK(saveSessionFile(dir.string(), session));
+    const auto loaded = loadSessionFile(dir.string());
+    CHECK(loaded.has_value());
+    if (loaded) {
+        CHECK(loaded->cookies == session.cookies);
+        CHECK(loaded->profile.uname == "小林");
+    }
+    removeSessionFile(dir.string());
+    CHECK(!loadSessionFile(dir.string()).has_value());
+    std::filesystem::remove_all(dir, ec);
+}
+
+} // namespace
+
+int main()
+{
+    struct Test {
+        const char* name;
+        void (*run)();
+    };
+    const Test tests[] = {
+        {"format", testFormat},
+        {"batch initial and prefetch watermark", testBatchInitialAndPrefetch},
+        {"refresh waits for prefetch round", testRefreshWaitsForPrefetch},
+        {"next at tail fills current batch", testNextAtTail},
+        {"next waits for tail prefetch", testNextWaitsForTailPrefetch},
+        {"prefetch keeps round watermark", testPrefetchKeepsWatermark},
+        {"prefetch failure queues explicit work", testPrefetchFailureQueuesExplicitWork},
+        {"duplicates, dedupe and queue cap", testDuplicatesAndHistoryWindow},
+        {"WBI signing and round plans", testWbiAndRoundPlans},
+        {"feed parsing", testFeedParsing},
+        {"qr and nav parsing", testQrAndNavParsing},
+        {"session serialization", testSessionSerialization},
+    };
+    for (const auto& test : tests) {
+        const int before = g_failures;
+        test.run();
+        std::cout << (g_failures == before ? "ok   " : "FAIL ") << test.name << "\n";
+    }
+    if (g_failures != 0) {
+        std::cerr << g_failures << " check(s) failed\n";
+        return 1;
+    }
+    std::cout << "all tests passed\n";
+    return 0;
+}

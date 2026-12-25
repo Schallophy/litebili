@@ -1,0 +1,129 @@
+cmake_minimum_required(VERSION 3.24)
+project(litebili VERSION 0.1.0 LANGUAGES CXX OBJCXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum macOS version")
+
+if(NOT APPLE)
+    message(FATAL_ERROR "litebili targets macOS. The window and renderer use Cocoa + Metal.")
+endif()
+
+find_package(Threads REQUIRED)
+find_package(CURL REQUIRED)
+find_package(glfw3 3.3 REQUIRED)
+
+set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
+set(QRCODEGEN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/qrcodegen)
+set(JSON_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/json)
+
+# -----------------------------------------------------------------------------
+# Core library: batch state machine, Bilibili API, storage, image loading.
+# Kept UI-free so tests run without creating a window.
+# -----------------------------------------------------------------------------
+
+add_library(litebili_core STATIC
+    src/batch_feed.cpp
+    src/format.cpp
+    src/http.cpp
+    src/bilibili.cpp
+    src/storage.cpp
+    src/image_loader.cpp
+    src/image_decode_mac.mm
+)
+target_include_directories(litebili_core PUBLIC src)
+target_include_directories(litebili_core PRIVATE ${JSON_DIR})
+target_compile_options(litebili_core PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
+target_link_libraries(litebili_core PUBLIC CURL::libcurl Threads::Threads)
+target_link_libraries(litebili_core PUBLIC
+    "-framework Foundation"
+    "-framework ImageIO"
+    "-framework CoreGraphics"
+    "-framework CoreFoundation"
+)
+set_source_files_properties(src/image_decode_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+
+# -----------------------------------------------------------------------------
+# Dear ImGui + GLFW + Metal backends
+# -----------------------------------------------------------------------------
+
+add_library(litebili_imgui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_metal.mm
+)
+target_include_directories(litebili_imgui PUBLIC
+    ${IMGUI_DIR}
+    ${IMGUI_DIR}/backends
+)
+target_compile_definitions(litebili_imgui PUBLIC GLFW_INCLUDE_NONE)
+target_compile_options(litebili_imgui PRIVATE -Wno-deprecated-declarations -Wno-arc-bridge-casts-disallowed-in-nonarc)
+target_link_libraries(litebili_imgui PUBLIC glfw "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
+
+# -----------------------------------------------------------------------------
+# App
+# -----------------------------------------------------------------------------
+
+configure_file(cmake/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
+
+add_executable(litebili MACOSX_BUNDLE
+    src/main.mm
+    src/app.cpp
+    src/app_feed.cpp
+    src/app_auth.cpp
+    src/app_ui_chrome.cpp
+    src/app_ui_home.cpp
+    src/app_ui_login.cpp
+    src/ui_kit.cpp
+    src/texture_cache.mm
+    src/platform_mac.mm
+    ${QRCODEGEN_DIR}/qrcodegen.cpp
+)
+target_include_directories(litebili PRIVATE
+    src
+    ${QRCODEGEN_DIR}
+    ${JSON_DIR}
+)
+target_compile_options(litebili PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(litebili PRIVATE
+    litebili_core
+    litebili_imgui
+    "-framework Cocoa"
+    "-framework Metal"
+    "-framework MetalKit"
+    "-framework QuartzCore"
+)
+foreach(source IN ITEMS src/main.mm src/texture_cache.mm src/platform_mac.mm)
+    set_source_files_properties(${source} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+endforeach()
+
+set_target_properties(litebili PROPERTIES
+    MACOSX_BUNDLE TRUE
+    MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info.plist
+    MACOSX_BUNDLE_BUNDLE_NAME "litebili"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "dev.litebili.mac"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY ""
+)
+
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/AppIcon.icns)
+    set_source_files_properties(assets/AppIcon.icns PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+    target_sources(litebili PRIVATE assets/AppIcon.icns)
+endif()
+
+# -----------------------------------------------------------------------------
+# Tests
+# -----------------------------------------------------------------------------
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(litebili_tests tests/test_core.cpp)
+    target_link_libraries(litebili_tests PRIVATE litebili_core)
+    target_compile_options(litebili_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    add_test(NAME litebili_core_tests COMMAND litebili_tests)
+endif()

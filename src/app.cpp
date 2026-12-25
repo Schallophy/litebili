@@ -1,0 +1,207 @@
+#include "app_impl.h"
+
+#include <cstdlib>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <utility>
+
+AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref)
+    : textures(textures_ref)
+    , fonts(fonts_ref)
+    , image_loader(4)
+    , async_state(std::make_shared<AsyncState>())
+    , data_dir(platform::appSupportDir())
+{
+    recommend_session.kind = FeedKind::Recommend;
+    popular_session.kind = FeedKind::Popular;
+    const int64_t now = unixNow();
+    recommend_session.recommend_cursor = makeRecommendCursor(now);
+    loadStoredAccount();
+    ensureSessionStarted(recommend_session);
+
+    // 本地截图 / 冒烟检查入口；正常启动不触发。
+    if (const char* tab = std::getenv("LITEBILI_TAB"); tab && std::string(tab) == "popular")
+        switchFeed(FeedKind::Popular);
+    if (const char* login = std::getenv("LITEBILI_OPEN_LOGIN"); login && std::string(login) == "1")
+        openLogin();
+}
+
+FeedSession& AppImpl::activeSession()
+{
+    return active_kind == FeedKind::Recommend ? recommend_session : popular_session;
+}
+
+void AppImpl::ensureImage(const std::string& url, int max_size)
+{
+    if (url.empty() || textures.contains(url) || requested_images.contains(url) || failed_images.contains(url))
+        return;
+    requested_images.insert(url);
+    image_loader.request(url, url, max_size);
+}
+
+void AppImpl::drainAsync()
+{
+    // 图片：后台解码完成后在 UI 线程上传到 Metal。
+    ImageResult image;
+    while (image_loader.tryPop(image)) {
+        if (!image.ok || !textures.upload(image))
+            failed_images.insert(image.key);
+    }
+
+    std::vector<FeedFetchResult> feed_results;
+    std::vector<QrGenerateEnvelope> qr_generated;
+    std::vector<QrPollEnvelope> qr_polled;
+    std::vector<NavEnvelope> nav_results;
+    {
+        std::lock_guard<std::mutex> lock(async_state->mutex);
+        feed_results.swap(async_state->feed_results);
+        qr_generated.swap(async_state->qr_generate_results);
+        qr_polled.swap(async_state->qr_poll_results);
+        nav_results.swap(async_state->nav_results);
+    }
+
+    const double now = ImGui::GetTime();
+    for (auto& result : feed_results)
+        handleFeedResult(result);
+    for (auto& envelope : nav_results)
+        handleNav(envelope, now);
+    for (auto& envelope : qr_generated)
+        handleQrGenerated(envelope, now);
+    for (auto& envelope : qr_polled)
+        handleQrPolled(envelope, now);
+}
+
+void AppImpl::handleFeedResult(FeedFetchResult& result)
+{
+    FeedSession& session = result.kind == FeedKind::Recommend ? recommend_session : popular_session;
+    if (result.session_token != session.token || session.feed.pending() == FetchPurpose::None
+        || result.request_id != session.pending_request_id)
+        return;
+
+    const FetchPurpose arrived = session.feed.pending();
+
+    if (!result.error.empty()) {
+        session.feed.onFetchFailed(arrived);
+        session.error = result.error;
+
+        // 预载失败时，如果此前排队了“下一批”或“换一批”，继续把显式请求发出去。
+        const FetchPurpose follow_up = session.feed.pending();
+        if (arrived == FetchPurpose::PrefetchNextRound
+            && (follow_up == FetchPurpose::AppendNextBatch || follow_up == FetchPurpose::AppendNewBatch)) {
+            const bool refresh_first = follow_up == FetchPurpose::AppendNewBatch && session.pending_refresh_first;
+            launchFetch(session, follow_up, refresh_first);
+            return;
+        }
+
+        if (arrived == FetchPurpose::InitialRound) {
+            session.initial_failed = true;
+        } else if (arrived == FetchPurpose::PrefetchNextRound) {
+            // 预载失败保持安静；末批的“下一批”会在需要时重试。
+        } else if (arrived == FetchPurpose::AppendNewBatch) {
+            session.pending_refresh_first = false;
+            showToast("换一批失败：" + ui::ellipsize(fonts.regular, 13.0f, result.error, 320.0f),
+                      ui::color::Danger);
+        } else {
+            showToast("下一批加载失败：" + ui::ellipsize(fonts.regular, 13.0f, result.error, 300.0f),
+                      ui::color::Danger);
+        }
+        return;
+    }
+
+    const size_t old_start = session.feed.batchStart();
+    const bool appended = session.feed.onRoundArrived(std::move(result.items), arrived);
+    const FetchPurpose follow_up = session.feed.pending();
+
+    if (follow_up == FetchPurpose::AppendNextBatch || follow_up == FetchPurpose::AppendNewBatch) {
+        // 预载落地后继续执行排队的动作；换一批的首轮使用 refresh 场景。
+        bool refresh_first = false;
+        if (follow_up == FetchPurpose::AppendNewBatch) {
+            refresh_first = session.pending_refresh_first;
+            if (arrived == FetchPurpose::AppendNewBatch)
+                session.pending_refresh_first = false;
+        }
+        if (follow_up == FetchPurpose::AppendNextBatch && arrived == FetchPurpose::AppendNextBatch)
+            session.no_new_retries_left = 0;
+        launchFetch(session, follow_up, refresh_first);
+        return;
+    }
+
+    if (!appended) {
+        if (arrived == FetchPurpose::InitialRound) {
+            session.initial_failed = true;
+            session.error = "这一轮没有可显示的视频";
+            return;
+        }
+        if (arrived == FetchPurpose::PrefetchNextRound) {
+            // 预载没有带来新内容时停止自动补页，等待显式操作重试。
+            return;
+        }
+        if ((arrived == FetchPurpose::AppendNextBatch || arrived == FetchPurpose::AppendNewBatch)
+            && session.no_new_retries_left > 0) {
+            session.no_new_retries_left = 0;
+            session.pending_refresh_first = false;
+            if (session.feed.retryAfterNoNewContent(arrived)) {
+                launchFetch(session, arrived, false);
+                return;
+            }
+        }
+        showToast("这次没有新视频，稍后再试", ui::color::Pink);
+        return;
+    }
+
+    if (arrived == FetchPurpose::AppendNextBatch || arrived == FetchPurpose::AppendNewBatch) {
+        session.no_new_retries_left = 0;
+        session.pending_refresh_first = false;
+    }
+    session.error.clear();
+    session.initial_failed = false;
+
+    (void)old_start;
+    if (auto next = session.feed.maybePrefetchNextRound(); next != FetchPurpose::None)
+        launchFetch(session, next, false);
+}
+
+void AppImpl::update()
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    char screen_buffer[32];
+    std::snprintf(screen_buffer, sizeof(screen_buffer), "%d-%d",
+                  static_cast<int>(io.DisplaySize.x), static_cast<int>(io.DisplaySize.y));
+    screen_hint = screen_buffer;
+
+    drainAsync();
+
+    const double now = ImGui::GetTime();
+    if (login_open && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        closeLogin();
+    tickLogin(now);
+
+    const bool command = io.KeySuper || io.KeyCtrl;
+    if (!login_open && command) {
+        FeedSession& session = activeSession();
+        if (ImGui::IsKeyPressed(ImGuiKey_R, false))
+            onRefresh(session);
+        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false))
+            onPrev(session);
+        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, false))
+            onNext(session);
+    }
+
+    drawRoot(now);
+    if (login_open)
+        drawLoginOverlay(io.DisplaySize, now);
+    drawToast(ImGui::GetForegroundDrawList(), io.DisplaySize, now);
+}
+
+App::App(TextureCache& textures, ui::Fonts fonts)
+    : impl_(std::make_unique<AppImpl>(textures, fonts))
+{
+}
+
+App::~App() = default;
+
+void App::update()
+{
+    impl_->update();
+}
