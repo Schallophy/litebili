@@ -144,7 +144,11 @@ int main(int, char**)
                 if (glfwWindowShouldClose(window))
                     break;
 
-                if (glfwGetWindowAttrib(window, GLFW_ICONIFIED)) {
+                // 窗口被遮挡、隐藏或最小化时不进入 Metal 绘制：nextDrawable 可能长时间等待，
+                // 阻塞 Dock / 菜单栏的退出事件以及后台网络结果处理。等事件唤醒即可。
+                const bool window_visible = (ns_window.occlusionState & NSWindowOcclusionStateVisible) != 0;
+                if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || ns_window.miniaturized
+                    || glfwGetWindowAttrib(window, GLFW_VISIBLE) == 0 || [NSApp isHidden] || !window_visible) {
                     glfwWaitEventsTimeout(0.05);
                     continue;
                 }

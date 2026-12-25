@@ -16,6 +16,12 @@ main.mm（GLFW + Cocoa + Metal 窗口与渲染循环）
 - **AppImpl** 持有全部界面状态；每帧在 `ImGui::NewFrame()` 之后调用 `update()`，按“消费异步结果 → 更新登录轮询 → 处理快捷键 → 绘制”的顺序执行。
 - **ui_kit** 只处理视觉与交互原子能力。页面层负责排版，控件的内部布局由组件负责。
 
+## 窗口与退出
+
+- 窗口关闭、菜单栏 `⌘Q` 与 Dock 的“退出”最终都由 AppKit 的终止流程转成 GLFW 的 `windowShouldClose`；主循环退出后 `AppImpl` 释放图片线程池并销毁 Metal 资源，进程结束。
+- 窗口最小化、应用隐藏或被完全遮挡时，主循环不调用 `[CAMetalLayer nextDrawable]`，只用 `glfwWaitEventsTimeout(0.05)` 等待事件。这样绘制调用不会阻塞 AppKit 处理退出事件，也避免后台空转耗电。
+- 后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
+
 ## 线程模型
 
 UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作在后台执行，结果放回 `AsyncState` 的互斥队列，由下一帧 `drainAsync()` 取走。
