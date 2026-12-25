@@ -105,6 +105,7 @@ enum class Icon {
     Alert,
     User,
     Type,
+    Settings,
 };
 
 // --- 字体与光学字号 ---

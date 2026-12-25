@@ -212,6 +212,7 @@ struct AppImpl {
     void drawRoot(double now);
     void drawSidebar(ImDrawList* dl, ImVec2 display, double now);
     void drawMain(ImDrawList* dl, ImVec2 display, double now);
+    void drawSettings(ImDrawList* dl, ImVec2 display, double now);
     void drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, double now);
     void drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_x, float center_y, double now);
     void drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now);
@@ -241,6 +242,7 @@ struct AppImpl {
     FeedSession recommend_session;
     FeedSession popular_session;
     FeedKind active_kind = FeedKind::Recommend;
+    bool settings_page = false; // 当前主区域显示设置页
     uint64_t request_serial = 0;
     std::string screen_hint = "1440-900";
 

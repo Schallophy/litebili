@@ -608,6 +608,7 @@ uint32_t iconCodepoint(Icon kind)
     case Icon::Alert: return 0xE077u;        // circle-alert
     case Icon::User: return 0xE19Fu;         // user
     case Icon::Type: return 0xE3D9u;         // case-sensitive
+    case Icon::Settings: return 0xE154u;     // settings
     case Icon::None: break;
     }
     return 0;
@@ -797,6 +798,16 @@ void drawVectorIcon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size,
     case Icon::Type: {
         addPolyline(draw_list, {P(-0.36f, 0.40f), P(0.0f, -0.42f), P(0.36f, 0.40f)}, color, stroke);
         addPolyline(draw_list, {P(-0.22f, 0.12f), P(0.22f, 0.12f)}, color, stroke);
+        break;
+    }
+    case Icon::Settings: {
+        draw_list->AddCircle(center, size * 0.19f, color, 20, std::max(1.3f, stroke * 0.85f));
+        for (int i = 0; i < 8; ++i) {
+            const float angle = static_cast<float>(i) * kPi * 0.25f;
+            const ImVec2 dir(std::cos(angle), std::sin(angle));
+            draw_list->AddLine(center + dir * (size * 0.27f), center + dir * (size * 0.40f),
+                               color, std::max(1.5f, stroke));
+        }
         break;
     }
     }

@@ -86,6 +86,7 @@ add_executable(litebili MACOSX_BUNDLE
     src/app_ui_home.cpp
     src/app_ui_login.cpp
     src/app_ui_fonts.cpp
+    src/app_ui_settings.cpp
     src/ui_kit.cpp
     src/tooltip.cpp
     src/texture_cache.mm

@@ -56,6 +56,13 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 - 封面来自 CDN 的 `480w_270h_1c.jpg` 规格，由 `ImageLoader` 下载并用 ImageIO 解码成不透明 RGBA8；`TextureCache` 以 URL 为键缓存 Metal 纹理。加载中或加载失败时显示单一纯色圆角占位。运行中可用 `--ctl placeholders [on|off|toggle]` 强制视频卡片只显示纯色占位并跳过封面请求，也可立即恢复封面。
 - 批次变化不产生页面级滚动；网格高度根据可用高度计算封面高度，窗口缩到最小尺寸时仍保持两行完整可见。
 
+## 设置页
+
+- 侧栏只保留品牌、`首页推荐` / `全站热门` 两个内容入口，以及底部常驻的 `设置`。账号卡片、单独的字体入口和版本号已从侧栏移除。
+- `AppImpl::settings_page` 控制主区域显示：`drawRoot()` 在首页与 `drawSettings()` 之间切换。点击顶部内容入口会退出设置页并切换到对应信息流；设置页不响应 `⌘R` / `⌘←` / `⌘→` 的批次快捷键。
+- `app_ui_settings.cpp` 绘制设置页：白色圆角面板内分两行。账号行显示未登录引导，或头像、用户名、验证状态与等级；按钮分别调用已有的 `openLogin()` 与 `logout()`。字体行显示当前正文 / 粗体标签，按钮调用已有的 `openFontDialog()`。
+- 登录与字体仍复用原有覆盖层，不新增第二套弹窗或状态；设置页只作为入口与状态展示。
+
 ## 登录流程
 
 ```text
@@ -88,7 +95,7 @@ tickLogin()  （每 ~2s，单飞）
 - **语义光学字号**：页面只使用 `ui::type::*` token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
 - **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
 - **自定义字体**：
-  - 侧栏“自定义字体”打开设置弹窗，用户只选择一个字体家族；正文与粗体字重由应用自动解析。
+  - 侧栏底部“设置”进入设置页，字体行打开自定义字体弹窗，用户只选择一个字体家族；正文与粗体字重由应用自动解析。
   - 文件选择使用系统 `NSOpenPanel`，只接受 TTF / OTF / TTC / OTC。`font_catalog` 用 FreeType 枚举文件内具有 Unicode 字符映射的 face，按家族分组。单家族文件直接选中；多家族文件进入家族选择页。
   - 每个家族内自动挑选常规与粗体 face；若家族只有常规字重（或仅斜体变体），则用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好文件只保存 `path` 与 `family`。
   - 应用设置时写入 `font-settings.json`，主循环在下一帧前调用 `ui::loadFonts()`：`ClearFonts()` 后加载自定义字体家族。ImGui 的字体纹理更新由 Metal 后端自动处理。

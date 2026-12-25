@@ -224,7 +224,7 @@ void AppImpl::update()
     tickLogin(now);
 
     const bool command = io.KeySuper || io.KeyCtrl;
-    if (!login_open && !font_dialog_open && command) {
+    if (!settings_page && !login_open && !font_dialog_open && command) {
         FeedSession& session = activeSession();
         if (ImGui::IsKeyPressed(ImGuiKey_R, false))
             onRefresh(session);
