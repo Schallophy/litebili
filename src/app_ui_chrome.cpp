@@ -67,12 +67,11 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
         const ImU32 foreground = active ? ui::color::Ink : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
-        ui::icon(dl, item.icon, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground, 1.9f);
+        ui::icon(dl, fonts, item.icon, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground, 1.9f);
         ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, item.label);
         if (active) {
             dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::Ink);
         }
-        ui::focusRing(dl, pos, pos + size, 14.0f, state.focused, ui::color::RailText);
         y += 56.0f;
     }
 

@@ -127,6 +127,15 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/AppIcon.icns)
     target_sources(litebili PRIVATE assets/AppIcon.icns)
 endif()
 
+# Lucide 图标字体随应用包分发；许可证一并放入 Resources。
+set(LUCIDE_FONT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lucide)
+set(LUCIDE_RESOURCES
+    ${LUCIDE_FONT_DIR}/lucide.woff2
+    ${LUCIDE_FONT_DIR}/LICENSE
+)
+set_source_files_properties(${LUCIDE_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+target_sources(litebili PRIVATE ${LUCIDE_RESOURCES})
+
 # -----------------------------------------------------------------------------
 # Tests
 # -----------------------------------------------------------------------------

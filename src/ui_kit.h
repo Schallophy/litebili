@@ -38,6 +38,7 @@ private:
 struct Fonts {
     ImFont* regular = nullptr; // 正文字重
     ImFont* bold = nullptr;    // 加粗字重
+    ImFont* icons = nullptr;   // 界面图标（Lucide 图标字体）
     std::string regular_label; // 当前生效字体（用于设置界面展示）
     std::string bold_label;
     std::string notice;        // 非空表示发生了回退，需要在界面上提示
@@ -161,10 +162,12 @@ void utf8PopBack(std::string& value);
 
 // --- 图标与开关状态 ---
 
-void icon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 color,
+// 图标取随包的 Lucide 图标字体；字体缺失时回退到自绘矢量。
+// rotation 以弧度绕 center 旋转，供 spinner 使用。
+void icon(ImDrawList* draw_list, const Fonts& fonts, Icon kind, ImVec2 center, float size, ImU32 color,
           float stroke = 1.8f, float rotation = 0.0f);
-void spinner(ImDrawList* draw_list, ImVec2 center, float radius, ImU32 color, float time,
-             float stroke = 2.0f);
+void spinner(const Fonts& fonts, ImDrawList* draw_list, ImVec2 center, float radius, ImU32 color,
+             float time, float stroke = 2.0f);
 
 struct ButtonState {
     bool pressed = false;
@@ -175,9 +178,6 @@ struct ButtonState {
 
 // 底层可点击区域。只负责命中/hover/active/focus，视觉由调用方绘制（卡片、导航项、弹窗遮罩等）。
 ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled = true);
-
-void focusRing(ImDrawList* draw_list, ImVec2 p0, ImVec2 p1, float rounding, bool focused,
-               ImU32 color = color::Cyan);
 
 // 自绘 Tooltip 的结构化内容。shortcut 用空格分隔多个键帽，例如 "⌘ ←"。
 struct TooltipSpec {

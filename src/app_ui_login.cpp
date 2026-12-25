@@ -125,12 +125,12 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     if (!drawn_qr && (!dimmed || !has_qr)) {
         // 生成中 / 生成失败 / 二维码编码失败：白卡内显示状态图标
         if (qr_state == QrUiState::Generating || qr_state == QrUiState::Idle) {
-            ui::spinner(dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Cyan, static_cast<float>(now), 2.2f);
+            ui::spinner(fonts, dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Cyan, static_cast<float>(now), 2.2f);
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
                            "正在生成二维码");
         } else {
             dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::PinkSoft);
-            ui::icon(dl, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::PinkDeep, 1.9f);
+            ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::PinkDeep, 1.9f);
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
                            "二维码不可用");
         }

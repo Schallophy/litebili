@@ -19,4 +19,7 @@ std::string chooseFontFile();
 // 读取系统偏好 NSInitialToolTipDelay（毫秒）；未设置或非正数返回 0，由 UI 层回退默认值。
 int initialToolTipDelayMs();
 
+// 应用包 Resources 目录里的文件绝对路径；不存在时返回空字符串。
+std::string resourcePath(const std::string& filename);
+
 } // namespace platform

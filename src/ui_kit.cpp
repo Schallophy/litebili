@@ -313,6 +313,18 @@ Fonts loadFonts(const FontPreferences& preferences)
     if (!default_bold)
         default_bold = default_regular;
 
+    // 界面图标独立于正文：随包的 Lucide 字体作为额外 ImFont 加载，自定义正文字体不会影响图标。
+    ImFont* icon_font = nullptr;
+    {
+        const std::string icon_path = platform::resourcePath("lucide.woff2");
+        const std::shared_ptr<const FontFile> icon_file = openFontFile(icon_path);
+        if (icon_file) {
+            ImFontConfig config = makeConfig(0, false);
+            icon_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(icon_file->data()),
+                                                       static_cast<int>(icon_file->size()), 16.0f, &config);
+        }
+    }
+
     auto filenameOf = [](const std::string& path) {
         const size_t slash = path.find_last_of('/');
         const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
@@ -332,6 +344,7 @@ Fonts loadFonts(const FontPreferences& preferences)
     const int cjk_fallback_bold_face = has_pingfang ? 11 : 2;
 
     Fonts fonts;
+    fonts.icons = icon_font;
     bool custom_ok = false;
     bool custom_failed = false;
 
@@ -575,7 +588,61 @@ std::vector<std::string> wrapText(const Fonts& fonts, const TypeStyle& style,
 }
 
 
-void icon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 color,
+namespace {
+
+// Lucide 图标字体（lucide-static 1.96.0）的私有区码位。
+uint32_t iconCodepoint(Icon kind)
+{
+    switch (kind) {
+    case Icon::Spark: return 0xE412u;        // sparkles
+    case Icon::Flame: return 0xE0D2u;        // flame
+    case Icon::Refresh: return 0xE145u;      // refresh-cw
+    case Icon::ChevronLeft: return 0xE06Eu;  // chevron-left
+    case Icon::ChevronRight: return 0xE06Fu; // chevron-right
+    case Icon::Play: return 0xE13Cu;         // play
+    case Icon::Close: return 0xE1B2u;        // x
+    case Icon::External: return 0xE5A4u;     // square-arrow-out-up-right
+    case Icon::Danmaku: return 0xE575u;      // message-square-text
+    case Icon::Qr: return 0xE1DFu;           // qr-code
+    case Icon::Check: return 0xE06Cu;        // check
+    case Icon::Alert: return 0xE077u;        // circle-alert
+    case Icon::User: return 0xE19Fu;         // user
+    case Icon::Type: return 0xE3D9u;         // case-sensitive
+    case Icon::None: break;
+    }
+    return 0;
+}
+
+// 私有区码位编码成 3 字节 UTF-8，供 ImDrawList::AddText 使用。
+std::string_view encodeGlyph(uint32_t cp, char (&buffer)[4])
+{
+    buffer[0] = static_cast<char>(0xE0u | ((cp >> 12) & 0x0Fu));
+    buffer[1] = static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu));
+    buffer[2] = static_cast<char>(0x80u | (cp & 0x3Fu));
+    buffer[3] = '\0';
+    return std::string_view(buffer, 3);
+}
+
+void drawGlyphIcon(ImDrawList* draw_list, ImFont* font, float size, ImVec2 center, ImU32 color,
+                   std::string_view glyph, float rotation)
+{
+    const int first_vertex = draw_list->VtxBuffer.Size;
+    detail::textCenter(draw_list, font, size, center, color, glyph);
+    if (rotation == 0.0f)
+        return;
+    // 字形已写入顶点缓冲；绕 center 旋转本次新增的顶点，用于 spinner。
+    const float c = std::cos(rotation);
+    const float s = std::sin(rotation);
+    for (int i = first_vertex; i < draw_list->VtxBuffer.Size; ++i) {
+        ImVec2& p = draw_list->VtxBuffer[i].pos;
+        const float dx = p.x - center.x;
+        const float dy = p.y - center.y;
+        p.x = center.x + dx * c - dy * s;
+        p.y = center.y + dx * s + dy * c;
+    }
+}
+
+void drawVectorIcon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 color,
           float stroke, float rotation)
 {
     if (!draw_list)
@@ -736,9 +803,26 @@ void icon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 col
     (void)half;
 }
 
-void spinner(ImDrawList* draw_list, ImVec2 center, float radius, ImU32 color, float time, float stroke)
+} // namespace
+
+void icon(ImDrawList* draw_list, const Fonts& fonts, Icon kind, ImVec2 center, float size, ImU32 color,
+          float stroke, float rotation)
 {
-    icon(draw_list, Icon::Refresh, center, radius * 2.2f, color, stroke, time * 5.0f);
+    if (!draw_list || kind == Icon::None)
+        return;
+    const uint32_t codepoint = iconCodepoint(kind);
+    if (!fonts.icons || codepoint == 0) {
+        drawVectorIcon(draw_list, kind, center, size, color, stroke, rotation);
+        return;
+    }
+    char utf8[4];
+    drawGlyphIcon(draw_list, fonts.icons, size, center, color, encodeGlyph(codepoint, utf8), rotation);
+}
+
+void spinner(const Fonts& fonts, ImDrawList* draw_list, ImVec2 center, float radius, ImU32 color,
+             float time, float stroke)
+{
+    icon(draw_list, fonts, Icon::Refresh, center, radius * 2.2f, color, stroke, time * 5.0f);
 }
 
 ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
@@ -753,14 +837,6 @@ ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
     if (enabled && state.hovered)
         ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     return state;
-}
-
-void focusRing(ImDrawList* draw_list, ImVec2 p0, ImVec2 p1, float rounding, bool focused, ImU32 color)
-{
-    if (!focused)
-        return;
-    draw_list->AddRect(ImVec2(p0.x - 3.0f, p0.y - 3.0f), ImVec2(p1.x + 3.0f, p1.y + 3.0f),
-                       color, rounding + 3.0f, 0, 2.0f);
 }
 
 ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const ButtonSpec& spec, double time)
@@ -866,9 +942,9 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     if (has_leading) {
         const ImVec2 icon_center(cursor_x + icon_size * 0.5f, center_y);
         if (spec.busy)
-            spinner(draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time), 1.9f);
+            spinner(fonts, draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time), 1.9f);
         else
-            icon(draw_list, spec.leading_icon, icon_center, icon_size, icon_fg, 1.8f);
+            icon(draw_list, fonts, spec.leading_icon, icon_center, icon_size, icon_fg, 1.8f);
         cursor_x += icon_size + (has_label || has_trailing ? icon_gap : 0.0f);
     }
 
@@ -882,13 +958,12 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     if (has_trailing) {
         const ImVec2 icon_center(cursor_x + icon_size * 0.5f, center_y);
         if (spec.busy)
-            spinner(draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time), 1.9f);
+            spinner(fonts, draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time), 1.9f);
         else
-            icon(draw_list, spec.trailing_icon, icon_center, icon_size, icon_fg, 1.8f);
+            icon(draw_list, fonts, spec.trailing_icon, icon_center, icon_size, icon_fg, 1.8f);
         cursor_x += icon_size;
     }
 
-    focusRing(draw_list, pos, result.max, radius, result.focused, ui::color::Cyan);
     if (!spec.tooltip.empty() && (hit.hovered || hit.focused)) {
         ::ui::tooltip::submit(ImGui::GetItemID(), result.min, result.max, hit.hovered, hit.focused,
                               spec.tooltip);

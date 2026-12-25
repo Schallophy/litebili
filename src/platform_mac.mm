@@ -109,4 +109,18 @@ int initialToolTipDelayMs()
     }
 }
 
+std::string resourcePath(const std::string& filename)
+{
+    @autoreleasepool {
+        NSString* name = [NSString stringWithUTF8String:filename.c_str()];
+        NSString* directory = [[NSBundle mainBundle] resourcePath];
+        if (!name || !directory)
+            return {};
+        NSString* path = [directory stringByAppendingPathComponent:name];
+        if (![[NSFileManager defaultManager] fileExistsAtPath:path])
+            return {};
+        return std::string(path.UTF8String);
+    }
+}
+
 } // namespace platform

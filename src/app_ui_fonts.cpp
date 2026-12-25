@@ -235,7 +235,6 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
             const float family_max = row_w - 36.0f - (weights.empty() ? 0.0f : weights_w + 16.0f);
             ui::textMid(dl, fonts, ui::type::Button, family_x, cy, ui::color::RailText,
                         ui::ellipsize(fonts, ui::type::Button, family.name, family_max));
-            ui::focusRing(dl, row_pos, row_pos + row_size, 11.0f, row.focused, ui::color::Cyan);
             if (row.pressed) {
                 pending_font_family_index = static_cast<int>(i);
                 font_dialog_error.clear();

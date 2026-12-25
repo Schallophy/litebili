@@ -251,15 +251,13 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     // 播放 / 弹幕
     const float stats_center_y = author_center_y + 20.0f;
     const std::string views = formatCount(video.views);
-    ui::icon(dl, ui::Icon::Play, ImVec2(pos.x + 5.0f, stats_center_y), 10.0f, ui::color::Subtle);
+    ui::icon(dl, fonts, ui::Icon::Play, ImVec2(pos.x + 5.0f, stats_center_y), 10.0f, ui::color::Subtle);
     ui::textMid(dl, fonts, ui::type::Footnote, pos.x + 14.0f, stats_center_y, ui::color::Muted, views);
     const float views_w = ui::measureWidth(fonts, ui::type::Footnote, views);
     const float danmaku_x = pos.x + 14.0f + views_w + 15.0f;
     const std::string danmaku = formatCount(video.danmaku);
-    ui::icon(dl, ui::Icon::Danmaku, ImVec2(danmaku_x + 5.0f, stats_center_y), 11.0f, ui::color::Subtle, 1.5f);
+    ui::icon(dl, fonts, ui::Icon::Danmaku, ImVec2(danmaku_x + 5.0f, stats_center_y), 11.0f, ui::color::Subtle, 1.5f);
     ui::textMid(dl, fonts, ui::type::Footnote, danmaku_x + 14.0f, stats_center_y, ui::color::Muted, danmaku);
-
-    ui::focusRing(dl, pos, ImVec2(pos.x + card_width, pos.y + card_height), 14.0f, state.focused, ui::color::CyanDeep);
 
     if (state.pressed) {
         if (platform::openUrl(watchUrl(video))) {
@@ -313,7 +311,7 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
 
     const float cx = px + panel_w * 0.5f;
     dl->AddCircleFilled(ImVec2(cx, py + 56.0f), 27.0f, ui::color::PinkSoft);
-    ui::icon(dl, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::PinkDeep, 1.9f);
+    ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::PinkDeep, 1.9f);
 
     const std::string title = active_kind == FeedKind::Recommend ? "首页加载失败" : "热门加载失败";
     ui::textCenter(dl, fonts, ui::type::SectionTitle, ImVec2(cx, py + 108.0f), ui::color::Ink, title);

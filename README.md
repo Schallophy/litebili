@@ -81,7 +81,7 @@ src/
   app_ui_home.cpp          首页排版、批次导航条、卡片网格、错误态
   app_ui_login.cpp         登录弹窗与二维码绘制
   app_ui_fonts.cpp         自定义字体弹窗：当前字体与字体家族列表
-  ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、调色板、图标、Button 组件
+  ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、调色板、Lucide 图标、Button 组件
   tooltip.h / tooltip.cpp  自绘 Tooltip：候选提交、计时状态与 Foreground 绘制
   tooltip_logic.h          Tooltip 定位、延迟换算与悬停状态机（纯逻辑）
   font_catalog.*           FreeType 字体枚举与字重名称
@@ -95,7 +95,7 @@ src/
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
   main.mm                  GLFW + Metal 窗口与渲染循环
-assets/                    AppIcon.icns 与 1024 源图（由脚本生成）
+assets/                    AppIcon.icns / 1024 源图（由脚本生成）与 Lucide 图标字体、许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
   test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好存储、字体枚举、Tooltip 定位与时序
