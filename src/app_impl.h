@@ -214,8 +214,7 @@ struct AppImpl {
     void drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now);
     void drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_index, ImVec2 pos, float card_width,
                   float cover_height, double now);
-    void drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, const VideoItem& video, bool failed,
-                              float rounding) const;
+    void drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, float rounding) const;
     void drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width, float height, double now) const;
     void drawErrorState(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height);
     void drawLoginOverlay(ImVec2 display, double now);

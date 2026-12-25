@@ -183,29 +183,9 @@ void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top
     }
 }
 
-void AppImpl::drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, const VideoItem& video, bool failed,
-                                     float rounding) const
+void AppImpl::drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, float rounding) const
 {
-    const uint32_t hash = hashText(video.bvid.empty() ? video.title : video.bvid);
-    const PalettePair& palette = kCoverPalettes[hash % (sizeof(kCoverPalettes) / sizeof(kCoverPalettes[0]))];
-    const float w = p1.x - p0.x;
-    const float h = p1.y - p0.y;
-    dl->AddRectFilled(p0, p1, palette.base, rounding);
-
-    // 保持圆形不碰圆角：用两枚内缩小圆做柔和色块，不影响下方圆角。
-    dl->AddCircleFilled(ImVec2(p0.x + w * 0.70f, p0.y + h * 0.40f), h * 0.34f, palette.blob, 40);
-    dl->AddCircleFilled(ImVec2(p0.x + w * 0.42f, p0.y + h * 0.68f), h * 0.22f, ui::withAlpha(palette.blob, 0.72f), 36);
-
-    if (failed) {
-        const std::string initial = firstUtf8Character(video.title);
-        const ui::TypeStyle style{ui::FontWeight::Strong, h * 0.62f, 0.0f};
-        ui::textMid(dl, fonts, style, p0.x + w * 0.16f, p0.y + h * 0.5f,
-                    ui::withAlpha(palette.accent, 0.38f), initial);
-    } else {
-        const ImVec2 center(p0.x + w * 0.72f, p0.y + h * 0.40f);
-        dl->AddCircleFilled(center, std::min(15.0f, h * 0.12f), ui::withAlpha(IM_COL32_WHITE, 0.62f), 28);
-        ui::icon(dl, ui::Icon::Spark, center, std::min(14.0f, h * 0.11f), ui::withAlpha(palette.accent, 0.55f));
-    }
+    dl->AddRectFilled(p0, p1, ui::color::Line, rounding);
 }
 
 void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_index, ImVec2 pos, float card_width,
@@ -217,7 +197,6 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     const float card_height = cover_height + kCardTextBlockHeight;
     const std::string id = "##card_" + std::to_string(queue_index) + "_" + video.bvid;
     const ui::ButtonState state = ui::hitButton(id.c_str(), pos, ImVec2(card_width, card_height), true);
-    const bool hovered = state.hovered;
 
     const ImVec2 p0 = pos;
     const ImVec2 p1(pos.x + card_width, pos.y + cover_height);
@@ -226,23 +205,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     if (texture != ImTextureID_Invalid) {
         dl->AddImageRounded(texture, p0, p1, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, rounding);
     } else {
-        drawCoverPlaceholder(dl, p0, p1, video, failed_images.contains(video.cover_url), rounding);
-    }
-
-    // 悬停：压暗封面 + 中央播放按钮 + 左下角动作提示。
-    if (hovered) {
-        dl->AddRectFilled(p0, p1, IM_COL32(8, 12, 20, 92), rounding);
-        const ImVec2 center((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
-        dl->AddCircleFilled(center, 23.0f, IM_COL32(255, 255, 255, 242), 36);
-        ui::icon(dl, ui::Icon::Play, ImVec2(center.x + 1.5f, center.y), 21.0f, ui::color::Ink);
-
-        const std::string action = "浏览器打开";
-        const float action_w = ui::measureWidth(fonts, ui::type::BadgeStrong, action) + 32.0f;
-        const ImVec2 a0(p0.x + 9.0f, p1.y - 31.0f);
-        const ImVec2 a1(a0.x + action_w, a0.y + 22.0f);
-        dl->AddRectFilled(a0, a1, IM_COL32(10, 14, 22, 214), 8.0f);
-        ui::icon(dl, ui::Icon::External, ImVec2(a0.x + 13.0f, a0.y + 11.0f), 11.0f, ui::color::RailText, 1.7f);
-        ui::textMid(dl, fonts, ui::type::BadgeStrong, a0.x + 22.0f, a0.y + 11.0f, ui::color::RailText, action);
+        drawCoverPlaceholder(dl, p0, p1, rounding);
     }
 
     // 推荐理由角标
@@ -268,10 +231,9 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     const float title_line_h = title_style.line_height;
     const float title_y = p1.y + 10.0f;
     const std::vector<std::string> title_lines = ui::wrapText(fonts, title_style, video.title, card_width, 2);
-    const ImU32 title_color = hovered ? ui::color::CyanDeep : ui::color::Text;
     for (size_t i = 0; i < title_lines.size(); ++i) {
         ui::textMid(dl, fonts, title_style, pos.x,
-                    title_y + static_cast<float>(i) * title_line_h + title_line_h * 0.5f, title_color, title_lines[i]);
+                    title_y + static_cast<float>(i) * title_line_h + title_line_h * 0.5f, ui::color::Text, title_lines[i]);
     }
 
     // UP 主
