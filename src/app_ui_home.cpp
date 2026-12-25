@@ -9,6 +9,12 @@
 #include <string>
 #include <vector>
 
+namespace {
+
+constexpr float kCardTextBlockHeight = 104.0f;
+
+} // namespace
+
 void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
 {
     FeedSession& session = activeSession();
@@ -22,10 +28,10 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
 
     // 标题与日期
     const char* title = active_kind == FeedKind::Recommend ? "首页" : "热门";
-    ui::text(dl, fonts.bold, 31.0f, ImVec2(x0, top), ui::color::Ink, title);
+    ui::text(dl, fonts, ui::type::PageTitle, ImVec2(x0, top), ui::color::Ink, title);
     const std::string date = formatDateLabel(std::time(nullptr));
-    const float date_w = ui::measureWidth(fonts.regular, 13.0f, date);
-    ui::textMid(dl, fonts.regular, 13.0f, x1 - date_w, top + 20.0f, ui::color::Muted, date);
+    const float date_w = ui::measureWidth(fonts, ui::type::BodySmall, date);
+    ui::textMid(dl, fonts, ui::type::BodySmall, x1 - date_w, top + 20.0f, ui::color::Muted, date);
 
     // 批次导航条与右侧状态
     const float bar_y = 88.0f;
@@ -66,7 +72,7 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     prev.height = 36.0f;
     prev.enabled = feed.canGoPrev();
     prev.tooltip = "上一批  ⌘←";
-    if (ui::button("##batch_prev", origin + ImVec2(4.0f, 4.0f), prev, now).pressed)
+    if (ui::button(fonts, "##batch_prev", origin + ImVec2(4.0f, 4.0f), prev, now).pressed)
         onPrev(session);
 
     ui::ButtonSpec refresh;
@@ -78,7 +84,7 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     refresh.enabled = !feed.empty() && (!busy || refresh_spinning);
     refresh.busy = refresh_spinning;
     refresh.tooltip = "换一批  ⌘R";
-    if (ui::button("##batch_refresh", origin + ImVec2(102.0f, 4.0f), refresh, now).pressed)
+    if (ui::button(fonts, "##batch_refresh", origin + ImVec2(102.0f, 4.0f), refresh, now).pressed)
         onRefresh(session);
 
     ui::ButtonSpec next;
@@ -90,7 +96,7 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     next.enabled = !feed.empty() && (!busy || next_spinning);
     next.busy = next_spinning;
     next.tooltip = "下一批  ⌘→";
-    if (ui::button("##batch_next", origin + ImVec2(212.0f, 4.0f), next, now).pressed)
+    if (ui::button(fonts, "##batch_next", origin + ImVec2(212.0f, 4.0f), next, now).pressed)
         onNext(session);
 }
 
@@ -102,8 +108,8 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
     if (!feed.empty()) {
         const std::string batch = "第 " + std::to_string(feed.currentIndex() + 1) + " / "
             + std::to_string(feed.batchCount()) + " 批";
-        const float w = ui::measureWidth(fonts.regular, 12.5f, batch);
-        ui::textMid(dl, fonts.regular, 12.5f, cursor - w, center_y, ui::color::Muted, batch);
+        const float w = ui::measureWidth(fonts, ui::type::Meta, batch);
+        ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, batch);
         cursor -= w + 16.0f;
         dl->AddLine(ImVec2(cursor, center_y - 7.0f), ImVec2(cursor, center_y + 7.0f), ui::color::LineStrong, 1.0f);
         cursor -= 16.0f;
@@ -143,15 +149,15 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
         dot_color = ui::color::Subtle;
     }
 
-    const float w = ui::measureWidth(fonts.regular, 12.5f, status);
+    const float w = ui::measureWidth(fonts, ui::type::Meta, status);
     float alpha = 1.0f;
     if (pulse)
         alpha = 0.55f + 0.45f * (0.5f + 0.5f * std::sin(static_cast<float>(now) * 4.2f));
-    const float dot_x = cursor - w - 13.0f;
+    const float dot_x = cursor - w - 14.0f;
     if (pulse)
         dl->AddCircleFilled(ImVec2(dot_x, center_y), 6.0f, ui::withAlpha(dot_color, 0.16f * alpha));
     dl->AddCircleFilled(ImVec2(dot_x, center_y), 3.5f, ui::withAlpha(dot_color, pulse ? alpha : 1.0f));
-    ui::textMid(dl, fonts.regular, 12.5f, cursor - w, center_y, ui::color::Muted, status);
+    ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, status);
 }
 
 void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now)
@@ -160,11 +166,10 @@ void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top
     const float column_gap = 18.0f;
     const float row_gap = 18.0f;
     const float card_w = (width - 3.0f * column_gap) / 4.0f;
-    const float text_block_h = 95.0f;
     const float normal_cover_h = card_w * 9.0f / 16.0f;
-    const float max_cover_h = (height - row_gap) * 0.5f - text_block_h;
+    const float max_cover_h = (height - row_gap) * 0.5f - kCardTextBlockHeight;
     const float cover_h = std::max(76.0f, std::min(normal_cover_h, max_cover_h));
-    const float card_h = cover_h + text_block_h;
+    const float card_h = cover_h + kCardTextBlockHeight;
 
     for (size_t slot = 0; slot < kBatchSize; ++slot) {
         const VideoItem* video = feed.itemInCurrentBatch(slot);
@@ -193,8 +198,8 @@ void AppImpl::drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, const V
 
     if (failed) {
         const std::string initial = firstUtf8Character(video.title);
-        const float font_size = h * 0.46f;
-        ui::textMid(dl, fonts.bold, font_size, p0.x + w * 0.16f, p0.y + h * 0.5f,
+        const ui::TypeStyle style{ui::FontWeight::Strong, h * 0.62f, 0.0f};
+        ui::textMid(dl, fonts, style, p0.x + w * 0.16f, p0.y + h * 0.5f,
                     ui::withAlpha(palette.accent, 0.38f), initial);
     } else {
         const ImVec2 center(p0.x + w * 0.72f, p0.y + h * 0.40f);
@@ -209,7 +214,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     (void)now;
     ensureImage(video.cover_url, 640);
 
-    const float card_height = cover_height + 95.0f;
+    const float card_height = cover_height + kCardTextBlockHeight;
     const std::string id = "##card_" + std::to_string(queue_index) + "_" + video.bvid;
     const ui::ButtonState state = ui::hitButton(id.c_str(), pos, ImVec2(card_width, card_height), true);
     const bool hovered = state.hovered;
@@ -232,68 +237,67 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
         ui::icon(dl, ui::Icon::Play, ImVec2(center.x + 1.5f, center.y), 21.0f, ui::color::Ink);
 
         const std::string action = "浏览器打开";
-        const float action_w = ui::measureWidth(fonts.bold, 11.0f, action) + 32.0f;
+        const float action_w = ui::measureWidth(fonts, ui::type::BadgeStrong, action) + 32.0f;
         const ImVec2 a0(p0.x + 9.0f, p1.y - 31.0f);
         const ImVec2 a1(a0.x + action_w, a0.y + 22.0f);
         dl->AddRectFilled(a0, a1, IM_COL32(10, 14, 22, 214), 8.0f);
         ui::icon(dl, ui::Icon::External, ImVec2(a0.x + 13.0f, a0.y + 11.0f), 11.0f, ui::color::RailText, 1.7f);
-        ui::textMid(dl, fonts.bold, 11.0f, a0.x + 22.0f, a0.y + 11.0f, ui::color::RailText, action);
+        ui::textMid(dl, fonts, ui::type::BadgeStrong, a0.x + 22.0f, a0.y + 11.0f, ui::color::RailText, action);
     }
 
     // 推荐理由角标
     if (!video.reason.empty()) {
-        const std::string reason = ui::ellipsize(fonts.regular, 11.0f, video.reason, 92.0f);
-        const float reason_w = ui::measureWidth(fonts.regular, 11.0f, reason) + 14.0f;
+        const std::string reason = ui::ellipsize(fonts, ui::type::Badge, video.reason, 92.0f);
+        const float reason_w = ui::measureWidth(fonts, ui::type::Badge, reason) + 14.0f;
         const ImVec2 r0(p0.x + 8.0f, p0.y + 8.0f);
         dl->AddRectFilled(r0, ImVec2(r0.x + reason_w, r0.y + 22.0f), IM_COL32(10, 14, 22, 186), 7.0f);
-        ui::textMid(dl, fonts.regular, 11.0f, r0.x + 7.0f, r0.y + 11.0f, ui::color::RailText, reason);
+        ui::textMid(dl, fonts, ui::type::Badge, r0.x + 7.0f, r0.y + 11.0f, ui::color::RailText, reason);
     }
 
     // 时长角标
     if (video.duration_seconds > 0) {
         const std::string duration = formatDuration(video.duration_seconds);
-        const float duration_w = ui::measureWidth(fonts.bold, 11.2f, duration) + 14.0f;
+        const float duration_w = ui::measureWidth(fonts, ui::type::BadgeStrong, duration) + 14.0f;
         const ImVec2 d0(p1.x - 8.0f - duration_w, p1.y - 29.0f);
         dl->AddRectFilled(d0, ImVec2(d0.x + duration_w, d0.y + 21.0f), IM_COL32(10, 14, 22, 204), 7.0f);
-        ui::textMid(dl, fonts.bold, 11.2f, d0.x + 7.0f, d0.y + 10.5f, ui::color::RailText, duration);
+        ui::textMid(dl, fonts, ui::type::BadgeStrong, d0.x + 7.0f, d0.y + 10.5f, ui::color::RailText, duration);
     }
 
     // 标题：固定两行高度，换批时网格不跳动。
-    const float title_size = 15.0f;
-    const float title_line_h = 21.0f;
+    const ui::TypeStyle& title_style = ui::type::CardTitle;
+    const float title_line_h = title_style.line_height;
     const float title_y = p1.y + 10.0f;
-    const std::vector<std::string> title_lines = ui::wrapText(fonts.bold, title_size, video.title, card_width, 2);
+    const std::vector<std::string> title_lines = ui::wrapText(fonts, title_style, video.title, card_width, 2);
     const ImU32 title_color = hovered ? ui::color::CyanDeep : ui::color::Text;
     for (size_t i = 0; i < title_lines.size(); ++i) {
-        ui::textMid(dl, fonts.bold, title_size, pos.x,
+        ui::textMid(dl, fonts, title_style, pos.x,
                     title_y + static_cast<float>(i) * title_line_h + title_line_h * 0.5f, title_color, title_lines[i]);
     }
 
     // UP 主
-    const float author_y = title_y + title_line_h * 2.0f + 5.0f;
+    const float author_center_y = title_y + title_line_h * 2.0f + 10.0f;
     const std::string author = video.author.empty() ? "未知 UP 主" : video.author;
     const ImU32 dot = kAuthorDots[hashText(author) % (sizeof(kAuthorDots) / sizeof(kAuthorDots[0]))];
-    const float author_center_y = author_y + 9.0f;
     dl->AddCircleFilled(ImVec2(pos.x + 4.0f, author_center_y), 3.0f, dot);
-    ui::textMid(dl, fonts.regular, 12.5f, pos.x + 14.0f, author_center_y, ui::color::Muted,
-                ui::ellipsize(fonts.regular, 12.5f, author, card_width - 14.0f));
+    ui::textMid(dl, fonts, ui::type::Meta, pos.x + 14.0f, author_center_y, ui::color::Muted,
+                ui::ellipsize(fonts, ui::type::Meta, author, card_width - 14.0f));
 
     // 播放 / 弹幕
-    const float stats_center_y = author_y + 20.0f + 8.5f;
+    const float stats_center_y = author_center_y + 20.0f;
     const std::string views = formatCount(video.views);
     ui::icon(dl, ui::Icon::Play, ImVec2(pos.x + 5.0f, stats_center_y), 10.0f, ui::color::Subtle);
-    ui::textMid(dl, fonts.regular, 11.5f, pos.x + 14.0f, stats_center_y, ui::color::Muted, views);
-    const float views_w = ui::measureWidth(fonts.regular, 11.5f, views);
+    ui::textMid(dl, fonts, ui::type::Footnote, pos.x + 14.0f, stats_center_y, ui::color::Muted, views);
+    const float views_w = ui::measureWidth(fonts, ui::type::Footnote, views);
     const float danmaku_x = pos.x + 14.0f + views_w + 15.0f;
     const std::string danmaku = formatCount(video.danmaku);
     ui::icon(dl, ui::Icon::Danmaku, ImVec2(danmaku_x + 5.0f, stats_center_y), 11.0f, ui::color::Subtle, 1.5f);
-    ui::textMid(dl, fonts.regular, 11.5f, danmaku_x + 14.0f, stats_center_y, ui::color::Muted, danmaku);
+    ui::textMid(dl, fonts, ui::type::Footnote, danmaku_x + 14.0f, stats_center_y, ui::color::Muted, danmaku);
 
     ui::focusRing(dl, pos, ImVec2(pos.x + card_width, pos.y + card_height), 14.0f, state.focused, ui::color::CyanDeep);
 
     if (state.pressed) {
         if (platform::openUrl(watchUrl(video))) {
-            const std::string short_title = ui::ellipsize(fonts.regular, 13.0f, video.title, 260.0f);
+            const std::string short_title = ui::ellipsize(fonts, ui::type::BodySmall, video.title, 260.0f);
             showToast("已在浏览器打开：" + short_title, ui::color::Cyan);
         } else {
             showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::Pink);
@@ -306,11 +310,10 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
     const float column_gap = 18.0f;
     const float row_gap = 18.0f;
     const float card_w = (width - 3.0f * column_gap) / 4.0f;
-    const float text_block_h = 95.0f;
     const float normal_cover_h = card_w * 9.0f / 16.0f;
-    const float max_cover_h = (height - row_gap) * 0.5f - text_block_h;
+    const float max_cover_h = (height - row_gap) * 0.5f - kCardTextBlockHeight;
     const float cover_h = std::max(76.0f, std::min(normal_cover_h, max_cover_h));
-    const float card_h = cover_h + text_block_h;
+    const float card_h = cover_h + kCardTextBlockHeight;
 
     const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now) * 3.0f);
     const ImU32 cover = mixColor(IM_COL32(219, 227, 237, 255), IM_COL32(229, 235, 243, 255), pulse);
@@ -325,11 +328,11 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
         dl->AddRectFilled(pos, ImVec2(pos.x + card_w, pos.y + cover_h), cover, 13.0f);
         dl->AddRectFilled(ImVec2(pos.x + card_w * 0.66f, pos.y + cover_h * 0.30f),
                           ImVec2(pos.x + card_w * 0.82f, pos.y + cover_h * 0.46f), ui::withAlpha(IM_COL32_WHITE, 0.26f), 12.0f);
-        const float y = pos.y + cover_h + 11.0f;
-        dl->AddRectFilled(ImVec2(pos.x, y), ImVec2(pos.x + card_w * 0.88f, y + 13.0f), bar, 6.5f);
-        dl->AddRectFilled(ImVec2(pos.x, y + 21.0f), ImVec2(pos.x + card_w * 0.62f, y + 34.0f), bar, 6.5f);
-        dl->AddRectFilled(ImVec2(pos.x, y + 51.0f), ImVec2(pos.x + card_w * 0.36f, y + 61.0f), bar_soft, 5.0f);
-        dl->AddRectFilled(ImVec2(pos.x, y + 70.0f), ImVec2(pos.x + card_w * 0.50f, y + 80.0f), bar_soft, 5.0f);
+        const float y = pos.y + cover_h + 12.0f;
+        dl->AddRectFilled(ImVec2(pos.x, y), ImVec2(pos.x + card_w * 0.88f, y + 15.0f), bar, 7.5f);
+        dl->AddRectFilled(ImVec2(pos.x, y + 27.0f), ImVec2(pos.x + card_w * 0.62f, y + 42.0f), bar, 7.5f);
+        dl->AddRectFilled(ImVec2(pos.x, y + 58.0f), ImVec2(pos.x + card_w * 0.36f, y + 69.0f), bar_soft, 5.5f);
+        dl->AddRectFilled(ImVec2(pos.x, y + 80.0f), ImVec2(pos.x + card_w * 0.50f, y + 91.0f), bar_soft, 5.5f);
     }
 }
 
@@ -347,13 +350,13 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
     ui::icon(dl, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::PinkDeep, 1.9f);
 
     const std::string title = active_kind == FeedKind::Recommend ? "首页加载失败" : "热门加载失败";
-    ui::textCenter(dl, fonts.bold, 20.0f, ImVec2(cx, py + 108.0f), ui::color::Ink, title);
+    ui::textCenter(dl, fonts, ui::type::SectionTitle, ImVec2(cx, py + 108.0f), ui::color::Ink, title);
 
     const std::string message = session.error.empty() ? "网络连接失败，请检查网络后重试" : session.error;
-    const std::vector<std::string> lines = ui::wrapText(fonts.regular, 13.5f, message, panel_w - 84.0f, 2);
+    const std::vector<std::string> lines = ui::wrapText(fonts, ui::type::Body, message, panel_w - 84.0f, 2);
     for (size_t i = 0; i < lines.size(); ++i) {
-        ui::textCenter(dl, fonts.regular, 13.5f,
-                       ImVec2(cx, py + 143.0f + static_cast<float>(i) * 20.0f), ui::color::Muted, lines[i]);
+        ui::textCenter(dl, fonts, ui::type::Body,
+                       ImVec2(cx, py + 145.0f + static_cast<float>(i) * 24.0f), ui::color::Muted, lines[i]);
     }
 
     ui::ButtonSpec retry;
@@ -363,6 +366,6 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
     retry.width = 116.0f;
     retry.height = 40.0f;
     retry.tooltip = "重新加载";
-    if (ui::button("##feed_retry", ImVec2(cx - 58.0f, py + 204.0f), retry).pressed)
+    if (ui::button(fonts, "##feed_retry", ImVec2(cx - 58.0f, py + 204.0f), retry).pressed)
         showHomeError(session);
 }

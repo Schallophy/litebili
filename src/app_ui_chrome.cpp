@@ -38,8 +38,8 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
     // 品牌：顶部留出 macOS 红绿灯的位置。
     const ImVec2 brand_pos(24.0f, 50.0f);
     dl->AddCircleFilled(ImVec2(brand_pos.x + 5.0f, brand_pos.y + 14.0f), 4.5f, ui::color::Pink);
-    ui::text(dl, fonts.brand, 27.0f, ImVec2(brand_pos.x + 17.0f, brand_pos.y - 3.0f), ui::color::RailText, "litebili");
-    ui::text(dl, fonts.regular, 11.5f, ImVec2(brand_pos.x, brand_pos.y + 39.0f), ui::color::RailMuted, "轻量逛 B 站");
+    ui::text(dl, fonts, ui::type::Brand, ImVec2(brand_pos.x + 17.0f, brand_pos.y - 3.0f), ui::color::RailText, "litebili");
+    ui::text(dl, fonts, ui::type::Footnote, ImVec2(brand_pos.x, brand_pos.y + 39.0f), ui::color::RailMuted, "轻量逛 B 站");
 
     // 导航
     struct NavItem {
@@ -68,7 +68,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
         const ImU32 foreground = active ? ui::color::Ink : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
         ui::icon(dl, item.icon, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground, 1.9f);
-        ui::textMid(dl, fonts.bold, 15.0f, pos.x + 48.0f, pos.y + 24.0f, foreground, item.label);
+        ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, item.label);
         if (active) {
             dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::Ink);
         }
@@ -88,19 +88,19 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
 
     if (profile.valid()) {
         drawAvatar(dl, ImVec2(c0.x + 38.0f, c0.y + 38.0f), 21.0f, ui::color::Cyan);
-        const std::string uname = ui::ellipsize(fonts.bold, 15.0f, profile.uname, 102.0f);
-        ui::textMid(dl, fonts.bold, 15.0f, c0.x + 68.0f, c0.y + 25.0f, ui::color::RailText, uname);
+        const std::string uname = ui::ellipsize(fonts, ui::type::Heading, profile.uname, 102.0f);
+        ui::textMid(dl, fonts, ui::type::Heading, c0.x + 68.0f, c0.y + 25.0f, ui::color::RailText, uname);
 
         const ImU32 dot = account_offline ? ui::color::Amber : (validating_account ? ui::color::Cyan : ui::color::Green);
         const std::string status = account_offline ? "离线 · 上次登录" : (validating_account ? "正在验证…" : "已登录");
         dl->AddCircleFilled(ImVec2(c0.x + 71.0f, c0.y + 47.0f), 3.2f, dot);
-        ui::textMid(dl, fonts.regular, 11.5f, c0.x + 79.0f, c0.y + 47.0f, ui::color::RailMuted, status);
+        ui::textMid(dl, fonts, ui::type::Footnote, c0.x + 79.0f, c0.y + 47.0f, ui::color::RailMuted, status);
         if (profile.level > 0 && !account_offline) {
             const std::string level = "LV" + std::to_string(profile.level);
-            const float level_w = ui::measureWidth(fonts.bold, 10.0f, level) + 12.0f;
+            const float level_w = ui::measureWidth(fonts, ui::type::Micro, level) + 12.0f;
             const ImVec2 l0(c1.x - 16.0f - level_w, c0.y + 37.0f);
             dl->AddRectFilled(l0, ImVec2(l0.x + level_w, l0.y + 18.0f), ui::withAlpha(ui::color::Cyan, 0.16f), 6.0f);
-            ui::textCenter(dl, fonts.bold, 10.0f, ImVec2(l0.x + level_w * 0.5f, l0.y + 9.0f), ui::color::Cyan, level);
+            ui::textCenter(dl, fonts, ui::type::Micro, ImVec2(l0.x + level_w * 0.5f, l0.y + 9.0f), ui::color::Cyan, level);
         }
 
         dl->AddLine(ImVec2(c0.x + 16.0f, c0.y + 72.0f), ImVec2(c1.x - 16.0f, c0.y + 72.0f), ui::color::RailBorder, 1.0f);
@@ -110,14 +110,13 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         logout_spec.width = card_w - 28.0f;
         logout_spec.height = 38.0f;
         logout_spec.radius = 10.0f;
-        logout_spec.font_size = 12.5f;
-        const ui::ButtonResult logout_button = ui::button("##logout_button", ImVec2(c0.x + 14.0f, c0.y + 86.0f), logout_spec);
+        const ui::ButtonResult logout_button = ui::button(fonts, "##logout_button", ImVec2(c0.x + 14.0f, c0.y + 86.0f), logout_spec);
         if (logout_button.pressed)
             logout();
     } else {
         dl->AddCircleFilled(ImVec2(c0.x + 21.0f, c0.y + 24.0f), 3.5f, ui::color::Pink);
-        ui::textMid(dl, fonts.bold, 15.5f, c0.x + 32.0f, c0.y + 24.0f, ui::color::RailText, "登录 B 站");
-        ui::textMid(dl, fonts.regular, 11.5f, c0.x + 16.0f, c0.y + 50.0f, ui::color::RailMuted, "同步关注与推荐");
+        ui::textMid(dl, fonts, ui::type::Heading, c0.x + 32.0f, c0.y + 24.0f, ui::color::RailText, "登录 B 站");
+        ui::textMid(dl, fonts, ui::type::Footnote, c0.x + 16.0f, c0.y + 50.0f, ui::color::RailMuted, "同步关注与推荐");
 
         ui::ButtonSpec login_spec;
         login_spec.label = "扫码登录";
@@ -126,13 +125,12 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         login_spec.width = card_w - 28.0f;
         login_spec.height = 40.0f;
         login_spec.radius = 12.0f;
-        login_spec.font_size = 13.5f;
-        const ui::ButtonResult login_button = ui::button("##login_button", ImVec2(c0.x + 14.0f, c0.y + 76.0f), login_spec);
+        const ui::ButtonResult login_button = ui::button(fonts, "##login_button", ImVec2(c0.x + 14.0f, c0.y + 76.0f), login_spec);
         if (login_button.pressed)
             openLogin();
     }
 
-    ui::text(dl, fonts.regular, 11.0f, ImVec2(24.0f, H - 25.0f), ui::color::RailSubtle, "v0.1.0");
+    ui::text(dl, fonts, ui::type::Footnote, ImVec2(24.0f, H - 25.0f), ui::color::RailSubtle, "v0.1.0");
 }
 
 void AppImpl::drawAvatar(ImDrawList* dl, ImVec2 center, float radius, ImU32 fallback_color)
@@ -140,7 +138,7 @@ void AppImpl::drawAvatar(ImDrawList* dl, ImVec2 center, float radius, ImU32 fall
     if (profile.face_url.empty()) {
         dl->AddCircleFilled(center, radius, fallback_color);
         const std::string initial = firstUtf8Character(profile.uname);
-        ui::textCenter(dl, fonts.bold, radius * 0.95f, center, ui::color::Ink, initial);
+        ui::textCenter(dl, fonts, ui::TypeStyle{ui::FontWeight::Strong, radius * 1.25f, 0.0f}, center, ui::color::Ink, initial);
         return;
     }
     ensureImage(profile.face_url, 160);
@@ -155,7 +153,7 @@ void AppImpl::drawAvatar(ImDrawList* dl, ImVec2 center, float radius, ImU32 fall
     const PalettePair& palette = kCoverPalettes[hash % (sizeof(kCoverPalettes) / sizeof(kCoverPalettes[0]))];
     dl->AddCircleFilled(center, radius, failed_images.contains(profile.face_url) ? palette.base : ui::color::RailCardHover);
     const std::string initial = firstUtf8Character(profile.uname);
-    ui::textCenter(dl, fonts.bold, radius * 0.95f, center, ui::color::RailText, initial);
+    ui::textCenter(dl, fonts, ui::TypeStyle{ui::FontWeight::Strong, radius * 1.25f, 0.0f}, center, ui::color::RailText, initial);
 }
 
 void AppImpl::drawToast(ImDrawList* dl, ImVec2 display, double now)
@@ -172,8 +170,8 @@ void AppImpl::drawToast(ImDrawList* dl, ImVec2 display, double now)
     if (alpha <= 0.01f)
         return;
 
-    const std::string message = ui::ellipsize(fonts.regular, 13.0f, toast_message, std::min(520.0f, display.x - 120.0f));
-    const float text_w = ui::measureWidth(fonts.regular, 13.0f, message);
+    const std::string message = ui::ellipsize(fonts, ui::type::BodySmall, toast_message, std::min(520.0f, display.x - 120.0f));
+    const float text_w = ui::measureWidth(fonts, ui::type::BodySmall, message);
     const float box_w = text_w + 52.0f;
     const float box_h = 42.0f;
     const ImVec2 p1(display.x - 26.0f, display.y - 24.0f);
@@ -187,5 +185,5 @@ void AppImpl::drawToast(ImDrawList* dl, ImVec2 display, double now)
     dl->AddRectFilled(p0, p1, ui::withAlpha(IM_COL32(20, 27, 40, 255), 0.97f * alpha), 14.0f);
     dl->AddRect(p0, p1, ui::withAlpha(IM_COL32(255, 255, 255, 255), 0.08f * alpha), 14.0f, 0, 1.0f);
     dl->AddCircleFilled(ImVec2(p0.x + 18.0f, p0.y + 21.0f), 3.5f, ui::withAlpha(toast_accent, alpha));
-    ui::textMid(dl, fonts.regular, 13.0f, p0.x + 30.0f, p0.y + 21.0f, ui::withAlpha(ui::color::RailText, alpha), message);
+    ui::textMid(dl, fonts, ui::type::BodySmall, p0.x + 30.0f, p0.y + 21.0f, ui::withAlpha(ui::color::RailText, alpha), message);
 }

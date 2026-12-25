@@ -96,6 +96,7 @@ target_link_libraries(litebili PRIVATE
     "-framework Metal"
     "-framework MetalKit"
     "-framework QuartzCore"
+    "-framework CoreText"
 )
 foreach(source IN ITEMS src/main.mm src/texture_cache.mm src/platform_mac.mm)
     set_source_files_properties(${source} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

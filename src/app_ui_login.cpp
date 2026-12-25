@@ -126,12 +126,12 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         // 生成中 / 生成失败 / 二维码编码失败：白卡内显示状态图标
         if (qr_state == QrUiState::Generating || qr_state == QrUiState::Idle) {
             ui::spinner(dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Cyan, static_cast<float>(now), 2.2f);
-            ui::textCenter(dl, fonts.regular, 13.0f, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
+            ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
                            "正在生成二维码");
         } else {
             dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::PinkSoft);
             ui::icon(dl, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::PinkDeep, 1.9f);
-            ui::textCenter(dl, fonts.regular, 13.0f, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
+            ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
                            "二维码不可用");
         }
     }
@@ -145,8 +145,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         refresh.width = 136.0f;
         refresh.height = 40.0f;
         refresh.radius = 12.0f;
-        refresh.font_size = 12.5f;
-        if (ui::button("##qr_refresh_overlay", ImVec2(qr_center_x - 68.0f, qr_center_y - 20.0f), refresh).pressed)
+        if (ui::button(fonts, "##qr_refresh_overlay", ImVec2(qr_center_x - 68.0f, qr_center_y - 20.0f), refresh).pressed)
             startQrGeneration();
     }
 
@@ -176,7 +175,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         break;
     }
     const float status_center_y = q1.y + 33.0f;
-    const float title_w = ui::measureWidth(fonts.bold, 15.0f, copy.title);
+    const float title_w = ui::measureWidth(fonts, ui::type::Heading, copy.title);
     const float title_center_x = qr_center_x + 5.0f;
     const ImU32 title_color = qr_state == QrUiState::Failed || qr_state == QrUiState::Expired ? ui::color::Danger : ui::color::Ink;
     const float pulse = qr_state == QrUiState::Waiting ? (0.55f + 0.45f * (0.5f + 0.5f * std::sin(static_cast<float>(now) * 4.2f))) : 1.0f;
@@ -184,20 +183,20 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     if (qr_state == QrUiState::Waiting)
         dl->AddCircleFilled(ImVec2(dot_x, status_center_y), 7.0f, ui::withAlpha(copy.accent, 0.16f * pulse));
     dl->AddCircleFilled(ImVec2(dot_x, status_center_y), 3.6f, ui::withAlpha(copy.accent, pulse));
-    ui::textCenter(dl, fonts.bold, 15.0f, ImVec2(title_center_x, status_center_y), title_color, copy.title);
+    ui::textCenter(dl, fonts, ui::type::Heading, ImVec2(title_center_x, status_center_y), title_color, copy.title);
 
-    const std::vector<std::string> sub_lines = ui::wrapText(fonts.regular, 12.5f, copy.subtitle, left_w - 52.0f, 2);
+    const std::vector<std::string> sub_lines = ui::wrapText(fonts, ui::type::Meta, copy.subtitle, left_w - 52.0f, 2);
     for (size_t i = 0; i < sub_lines.size(); ++i) {
-        ui::textCenter(dl, fonts.regular, 12.5f, ImVec2(qr_center_x, q1.y + 57.0f + static_cast<float>(i) * 19.0f),
+        ui::textCenter(dl, fonts, ui::type::Meta, ImVec2(qr_center_x, q1.y + 57.0f + static_cast<float>(i) * 22.0f),
                        ui::color::Muted, sub_lines[i]);
     }
 
-    ui::textCenter(dl, fonts.regular, 11.5f, ImVec2(qr_center_x, card_max.y - 27.0f), ui::color::Subtle,
+    ui::textCenter(dl, fonts, ui::type::Footnote, ImVec2(qr_center_x, card_max.y - 27.0f), ui::color::Subtle,
                    "会话只保存在这台 Mac 上");
 
     // 右侧深色面板
-    ui::textMid(dl, fonts.bold, 28.0f, right_x, card_min.y + 79.0f, ui::color::RailText, "扫码登录");
-    ui::textMid(dl, fonts.regular, 14.0f, right_x, card_min.y + 114.0f, ui::color::ModalMuted, "用哔哩哔哩 App 扫一扫");
+    ui::textMid(dl, fonts, ui::type::ModalTitle, right_x, card_min.y + 79.0f, ui::color::RailText, "扫码登录");
+    ui::textMid(dl, fonts, ui::type::Body, right_x, card_min.y + 114.0f, ui::color::ModalMuted, "用哔哩哔哩 App 扫一扫");
 
     const char* steps[] = {
         "打开哔哩哔哩 App",
@@ -213,17 +212,17 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         const ImVec2 circle_center(right_x + 12.0f, y + 13.0f);
         dl->AddCircleFilled(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.22f) : ui::color::ModalPanelAlt, 28);
         dl->AddCircle(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.7f) : IM_COL32(255, 255, 255, 26), 28, 1.0f);
-        ui::textCenter(dl, fonts.bold, 11.5f, circle_center, i == 0 ? ui::color::Cyan : ui::color::ModalMuted,
+        ui::textCenter(dl, fonts, ui::type::BadgeStrong, circle_center, i == 0 ? ui::color::Cyan : ui::color::ModalMuted,
                        std::to_string(i + 1));
-        ui::textMid(dl, fonts.regular, 14.5f, right_x + 36.0f, circle_center.y, IM_COL32(231, 236, 244, 255), steps[i]);
+        ui::textMid(dl, fonts, ui::type::Body, right_x + 36.0f, circle_center.y, IM_COL32(231, 236, 244, 255), steps[i]);
     }
 
     // 分隔线与登录说明
     dl->AddLine(ImVec2(right_x, card_min.y + 326.0f), ImVec2(card_min.x + card_w - 42.0f, card_min.y + 326.0f),
                 IM_COL32(255, 255, 255, 22), 1.0f);
-    ui::textMid(dl, fonts.regular, 13.5f, right_x, card_min.y + 357.0f, IM_COL32(218, 226, 238, 255),
+    ui::textMid(dl, fonts, ui::type::BodySmall, right_x, card_min.y + 357.0f, IM_COL32(218, 226, 238, 255),
                 "登录后，推荐会更贴近你的兴趣。");
-    ui::textMid(dl, fonts.regular, 12.0f, right_x, card_min.y + 381.0f, ui::color::ModalMuted,
+    ui::textMid(dl, fonts, ui::type::Caption, right_x, card_min.y + 381.0f, ui::color::ModalMuted,
                 "不会读取或保存你的密码。");
 
     // 换一个二维码（非错误态可用）
@@ -235,7 +234,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         regenerate.width = 126.0f;
         regenerate.height = 34.0f;
         regenerate.radius = 10.0f;
-        if (ui::button("##qr_regenerate", ImVec2(right_x, card_max.y - 62.0f), regenerate).pressed)
+        if (ui::button(fonts, "##qr_regenerate", ImVec2(right_x, card_max.y - 62.0f), regenerate).pressed)
             startQrGeneration();
     }
 
@@ -247,9 +246,8 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         close_spec.width = 32.0f;
         close_spec.height = 32.0f;
         close_spec.radius = 16.0f;
-        close_spec.font_size = 12.5f;
         close_spec.tooltip = "关闭  Esc";
-        if (ui::button("##login_close", ImVec2(card_max.x - 48.0f, card_min.y + 21.0f), close_spec).pressed)
+        if (ui::button(fonts, "##login_close", ImVec2(card_max.x - 48.0f, card_min.y + 21.0f), close_spec).pressed)
             closeLogin();
     }
 

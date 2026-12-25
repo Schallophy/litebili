@@ -14,9 +14,8 @@ inline ImVec2 operator*(ImVec2 a, float s) { return ImVec2(a.x * s, a.y * s); }
 namespace ui {
 
 struct Fonts {
-    ImFont* regular = nullptr; // Hiragino Sans GB W3：中文与拉丁数字共用一套基线
-    ImFont* bold = nullptr;    // Hiragino Sans GB W6
-    ImFont* brand = nullptr;   // Avenir Next Demi Bold：仅用于品牌字标
+    ImFont* regular = nullptr; // PingFang SC Regular
+    ImFont* bold = nullptr;    // PingFang SC Semibold
 };
 
 Fonts loadFonts();
@@ -80,21 +79,57 @@ enum class Icon {
     User,
 };
 
-// --- 文字 ---
+// --- 字体与光学字号 ---
+// 页面只使用语义 token，不直接指定字体文件或做字体判断。
+// token 的 size 是最终渲染的光学字号（逻辑像素）；line_height 为 0 时由字体度量决定。
 
-void text(ImDrawList* draw_list, ImFont* font, float size, ImVec2 pos, ImU32 color,
-          std::string_view value);
-ImVec2 measure(ImFont* font, float size, std::string_view value);
-float measureWidth(ImFont* font, float size, std::string_view value);
+enum class FontWeight {
+    Regular,
+    Strong,
+};
+
+struct TypeStyle {
+    FontWeight weight;
+    float size;
+    float line_height;
+};
+
+namespace type {
+inline constexpr TypeStyle PageTitle{FontWeight::Strong, 42.0f, 54.0f};
+inline constexpr TypeStyle ModalTitle{FontWeight::Strong, 38.0f, 48.0f};
+inline constexpr TypeStyle SectionTitle{FontWeight::Strong, 27.0f, 34.0f};
+inline constexpr TypeStyle Brand{FontWeight::Strong, 37.0f, 44.0f};
+inline constexpr TypeStyle Heading{FontWeight::Strong, 21.0f, 28.0f};
+inline constexpr TypeStyle CardTitle{FontWeight::Strong, 20.5f, 27.0f};
+inline constexpr TypeStyle Nav{FontWeight::Strong, 20.5f, 27.0f};
+inline constexpr TypeStyle ButtonLarge{FontWeight::Strong, 18.5f, 24.0f};
+inline constexpr TypeStyle Button{FontWeight::Strong, 17.7f, 23.0f};
+inline constexpr TypeStyle ButtonSmall{FontWeight::Strong, 17.0f, 22.0f};
+inline constexpr TypeStyle Body{FontWeight::Regular, 19.0f, 26.0f};
+inline constexpr TypeStyle BodySmall{FontWeight::Regular, 17.7f, 24.0f};
+inline constexpr TypeStyle Meta{FontWeight::Regular, 17.0f, 23.0f};
+inline constexpr TypeStyle Caption{FontWeight::Regular, 16.3f, 22.0f};
+inline constexpr TypeStyle Footnote{FontWeight::Regular, 15.6f, 21.0f};
+inline constexpr TypeStyle Badge{FontWeight::Regular, 15.0f, 20.0f};
+inline constexpr TypeStyle BadgeStrong{FontWeight::Strong, 15.0f, 20.0f};
+inline constexpr TypeStyle Micro{FontWeight::Strong, 13.6f, 18.0f};
+} // namespace type
+
+void text(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style, ImVec2 pos,
+          ImU32 color, std::string_view value);
+ImVec2 measure(const Fonts& fonts, const TypeStyle& style, std::string_view value);
+float measureWidth(const Fonts& fonts, const TypeStyle& style, std::string_view value);
 
 // 以实测字形框定位，让视觉重心落在中线上。
-void textMid(ImDrawList* draw_list, ImFont* font, float size, float x, float center_y,
-             ImU32 color, std::string_view value);
-void textCenter(ImDrawList* draw_list, ImFont* font, float size, ImVec2 center,
-                ImU32 color, std::string_view value);
-std::string ellipsize(ImFont* font, float size, const std::string& value, float max_width);
-std::vector<std::string> wrapText(ImFont* font, float size, const std::string& value,
-                                  float max_width, int max_lines, bool* truncated = nullptr);
+void textMid(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style, float x,
+             float center_y, ImU32 color, std::string_view value);
+void textCenter(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style,
+                ImVec2 center, ImU32 color, std::string_view value);
+std::string ellipsize(const Fonts& fonts, const TypeStyle& style, const std::string& value,
+                      float max_width);
+std::vector<std::string> wrapText(const Fonts& fonts, const TypeStyle& style,
+                                  const std::string& value, float max_width, int max_lines,
+                                  bool* truncated = nullptr);
 void utf8PopBack(std::string& value);
 
 // --- 图标与开关状态 ---
@@ -120,6 +155,7 @@ void tooltip(std::string_view value);
 
 // --- 控件：按钮 ---
 // 图标、文字、spinner、内边距、垂直居中、禁用 / hover / active / focus 都由组件自己处理。
+// 按钮字号由高度映射到 type::ButtonSmall / Button / ButtonLarge，调用方不传字号。
 
 enum class ButtonStyle {
     GhostLight, // 浅色背景上的次级按钮
@@ -137,7 +173,6 @@ struct ButtonSpec {
     float width = 0.0f;   // 0 = 由内容自动决定宽度
     float height = 36.0f;
     float radius = 12.0f;
-    float font_size = 0.0f; // 0 = 按高度取统一字号
     bool enabled = true;
     bool busy = false;
     std::string_view tooltip;
@@ -153,6 +188,7 @@ struct ButtonResult {
 };
 
 // 在 pos 左上角绘制按钮并处理交互。time 用于 spinner 旋转。
-ButtonResult button(const char* id, ImVec2 pos, const ButtonSpec& spec, double time = 0.0);
+ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const ButtonSpec& spec,
+                    double time = 0.0);
 
 } // namespace ui

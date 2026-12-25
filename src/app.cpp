@@ -100,10 +100,10 @@ void AppImpl::handleFeedResult(FeedFetchResult& result)
             // 预载失败保持安静；末批的“下一批”会在需要时重试。
         } else if (arrived == FetchPurpose::AppendNewBatch) {
             session.pending_refresh_first = false;
-            showToast("换一批失败：" + ui::ellipsize(fonts.regular, 13.0f, result.error, 320.0f),
+            showToast("换一批失败：" + ui::ellipsize(fonts, ui::type::BodySmall, result.error, 320.0f),
                       ui::color::Danger);
         } else {
-            showToast("下一批加载失败：" + ui::ellipsize(fonts.regular, 13.0f, result.error, 300.0f),
+            showToast("下一批加载失败：" + ui::ellipsize(fonts, ui::type::BodySmall, result.error, 300.0f),
                       ui::color::Danger);
         }
         return;

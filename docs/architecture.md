@@ -70,7 +70,10 @@ tickLogin()  （每 ~2s，单飞）
 
 ## 文字与控件
 
-- 正文与标题统一使用冬青黑体简体中文（W3 / W6）。中文、数字和拉丁字符共享同一套字重、字高和基线；Avenir Next Demi Bold 只用于侧栏品牌字标。
+- 正文、标题、数字与品牌字标统一使用苹方（PingFang SC Regular / Semibold），通过 CoreText 按字体名定位系统字体文件，不依赖具体系统版本下的 AssetsV2 路径。
+- 页面只使用 `ui::type::*` 语义 token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
+- 控件不接受像素字号：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。
+- 若系统缺少苹方，加载器退回冬青黑体保证可用；所有 token 与排版路径保持不变。
 - ImGui 1.92+ 的动态字体系统按需栅格化字形，并用 framebuffer scale 自动适配 Retina。
 - `ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下、焦点环和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。
 - `wrapText()` 按词 / 汉字切分，行尾标点允许小幅悬挂，超过最大行数时在最后一行内省略。

@@ -145,7 +145,7 @@ void AppImpl::completeLogin(const std::string& new_cookies, const UserProfile& n
     qr_key.clear();
     qr_error.clear();
 
-    showToast("已登录：" + ui::ellipsize(fonts.bold, 13.5f, profile.uname, 220.0f), ui::color::Green);
+    showToast("已登录：" + ui::ellipsize(fonts, ui::type::ButtonLarge, profile.uname, 220.0f), ui::color::Green);
     // 登录后推荐会变化：清空推荐队列，用带会话的请求重新拉首轮。
     resetSession(recommend_session, active_kind == FeedKind::Recommend);
 }

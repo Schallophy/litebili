@@ -1,4 +1,5 @@
 #include "ui_kit.h"
+#include "platform.h"
 
 #include <algorithm>
 #include <cmath>
@@ -171,37 +172,39 @@ void appendPoints(std::vector<ImVec2>& dst, const std::vector<ImVec2>& src, bool
 Fonts loadFonts()
 {
     ImGuiIO& io = ImGui::GetIO();
-    const char* hiragino_path = "/System/Library/Fonts/Hiragino Sans GB.ttc";
-    const char* avenir_path = "/System/Library/Fonts/Avenir Next.ttc";
-    const bool has_hiragino = ::access(hiragino_path, R_OK) == 0;
-    const bool has_avenir = ::access(avenir_path, R_OK) == 0;
+    const std::string pingfang_path = platform::pingFangFontPath();
 
-    auto addHiragino = [&](ImU32 face) -> ImFont* {
-        if (!has_hiragino)
+    auto addFace = [&](const std::string& path, ImU32 face) -> ImFont* {
+        if (path.empty() || ::access(path.c_str(), R_OK) != 0)
             return nullptr;
         ImFontConfig config;
         config.FontNo = face;
-        return io.Fonts->AddFontFromFileTTF(hiragino_path, 16.0f, &config);
+        return io.Fonts->AddFontFromFileTTF(path.c_str(), 16.0f, &config);
     };
 
     Fonts fonts;
-    // 正文与标题统一用冬青黑体：中文、拉丁字母和数字共享同一套字重与基线。
-    fonts.regular = addHiragino(0); // W3
-    fonts.bold = addHiragino(2);    // W6
-    if (has_avenir) {
-        ImFontConfig config;
-        config.FontNo = 2; // Avenir Next Demi Bold
-        fonts.brand = io.Fonts->AddFontFromFileTTF(avenir_path, 27.0f, &config);
+    // PingFang.ttc 内的字体顺序：HK / MO / TC / SC；每套字重依次排列。
+    // SC Regular = 3，SC Semibold = 11。
+    fonts.regular = addFace(pingfang_path, 3);
+    fonts.bold = addFace(pingfang_path, 11);
+
+    if (!fonts.regular || !fonts.bold) {
+        // 系统未提供苹方时退回冬青黑体，保证界面仍可显示中文。
+        const char* fallback = "/System/Library/Fonts/Hiragino Sans GB.ttc";
+        if (!fonts.regular)
+            fonts.regular = addFace(fallback, 0);
+        if (!fonts.bold)
+            fonts.bold = addFace(fallback, 2);
     }
     if (!fonts.regular)
         fonts.regular = io.Fonts->AddFontDefaultVector();
     if (!fonts.bold)
         fonts.bold = fonts.regular;
-    if (!fonts.brand)
-        fonts.brand = fonts.bold;
     io.FontDefault = fonts.regular;
     return fonts;
 }
+
+namespace detail {
 
 void text(ImDrawList* draw_list, ImFont* font, float size, ImVec2 pos, ImU32 color,
           std::string_view value)
@@ -342,6 +345,60 @@ std::vector<std::string> wrapText(ImFont* font, float size, const std::string& v
     }
     return lines;
 }
+
+} // namespace detail
+
+namespace {
+
+ImFont* fontForWeight(const Fonts& fonts, FontWeight weight)
+{
+    return weight == FontWeight::Strong ? fonts.bold : fonts.regular;
+}
+
+} // namespace
+
+void text(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style, ImVec2 pos,
+          ImU32 color, std::string_view value)
+{
+    detail::text(draw_list, fontForWeight(fonts, style.weight), style.size, pos, color, value);
+}
+
+ImVec2 measure(const Fonts& fonts, const TypeStyle& style, std::string_view value)
+{
+    return detail::measure(fontForWeight(fonts, style.weight), style.size, value);
+}
+
+float measureWidth(const Fonts& fonts, const TypeStyle& style, std::string_view value)
+{
+    return detail::measureWidth(fontForWeight(fonts, style.weight), style.size, value);
+}
+
+void textMid(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style, float x,
+             float center_y, ImU32 color, std::string_view value)
+{
+    detail::textMid(draw_list, fontForWeight(fonts, style.weight), style.size, x, center_y, color, value);
+}
+
+void textCenter(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style,
+                ImVec2 center, ImU32 color, std::string_view value)
+{
+    detail::textCenter(draw_list, fontForWeight(fonts, style.weight), style.size, center, color, value);
+}
+
+std::string ellipsize(const Fonts& fonts, const TypeStyle& style, const std::string& value,
+                      float max_width)
+{
+    return detail::ellipsize(fontForWeight(fonts, style.weight), style.size, value, max_width);
+}
+
+std::vector<std::string> wrapText(const Fonts& fonts, const TypeStyle& style,
+                                  const std::string& value, float max_width, int max_lines,
+                                  bool* truncated)
+{
+    return detail::wrapText(fontForWeight(fonts, style.weight), style.size, value, max_width,
+                            max_lines, truncated);
+}
+
 
 void icon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 color,
           float stroke, float rotation)
@@ -500,33 +557,28 @@ void tooltip(std::string_view value)
 {
     if (value.empty())
         return;
-    ImGui::PushFont(ImGui::GetIO().FontDefault, 12.5f);
+    ImGui::PushFont(ImGui::GetIO().FontDefault, type::Caption.size);
     ImGui::SetTooltip("%.*s", static_cast<int>(value.size()), value.data());
     ImGui::PopFont();
 }
 
-ButtonResult button(const char* id, ImVec2 pos, const ButtonSpec& spec, double time)
+ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const ButtonSpec& spec, double time)
 {
     ButtonResult result;
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    ImFont* label_font = ImGui::GetIO().FontDefault;
-    // 按控件高度取统一字号，保证不同页面里的同级按钮字号一致。
-    float font_size = spec.font_size;
-    if (font_size <= 0.0f) {
-        if (spec.height <= 34.0f)
-            font_size = 12.5f;
-        else if (spec.height <= 38.0f)
-            font_size = 13.0f;
-        else
-            font_size = 13.5f;
-    }
+
+    // 字号是控件规格的一部分：高度决定语义字号，页面不传像素值。
+    const TypeStyle& label_style = spec.height <= 34.5f ? type::ButtonSmall
+        : (spec.height <= 38.5f ? type::Button : type::ButtonLarge);
+    ImFont* label_font = fontForWeight(fonts, label_style.weight);
+    const float font_size = label_style.size;
+    const float icon_size = spec.height <= 34.5f ? 15.0f : (spec.height <= 38.5f ? 16.0f : 17.0f);
 
     const bool has_label = !spec.label.empty();
     const bool has_leading = spec.leading_icon != Icon::None;
     const bool has_trailing = spec.trailing_icon != Icon::None;
-    const float icon_size = std::max(14.0f, font_size + 2.5f);
     const float icon_gap = 7.0f;
-    const float label_width = has_label ? measureWidth(label_font, font_size, spec.label) : 0.0f;
+    const float label_width = has_label ? detail::measureWidth(label_font, font_size, spec.label) : 0.0f;
     float content_width = label_width;
     if (has_leading)
         content_width += icon_size + (has_label ? icon_gap : 0.0f);
@@ -620,7 +672,7 @@ ButtonResult button(const char* id, ImVec2 pos, const ButtonSpec& spec, double t
     }
 
     if (has_label) {
-        textMid(draw_list, label_font, font_size, cursor_x, center_y, fg, spec.label);
+        detail::textMid(draw_list, label_font, font_size, cursor_x, center_y, fg, spec.label);
         cursor_x += label_width;
         if (has_trailing)
             cursor_x += icon_gap;
