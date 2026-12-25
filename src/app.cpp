@@ -6,13 +6,15 @@
 #include <thread>
 #include <utility>
 
-AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreferences font_prefs_ref)
+AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreferences font_prefs_ref, AppOptions options_ref)
     : textures(textures_ref)
     , fonts(fonts_ref)
+    , options(options_ref)
     , image_loader(4)
     , async_state(std::make_shared<AsyncState>())
     , data_dir(platform::appSupportDir())
     , font_prefs(font_prefs_ref)
+    , control_server(controlSocketPath())
 {
     recommend_session.kind = FeedKind::Recommend;
     popular_session.kind = FeedKind::Popular;
@@ -39,6 +41,8 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
     }
     if (const char* reload = std::getenv("LITEBILI_TEST_FONT_RELOAD"); reload && std::string(reload) == "1")
         font_reload_requested = true;
+
+    control_server.start();
 }
 
 FeedSession& AppImpl::activeSession()
@@ -176,6 +180,26 @@ void AppImpl::handleFeedResult(FeedFetchResult& result)
         launchFetch(session, next, false);
 }
 
+void AppImpl::handleControlCommands()
+{
+    std::string command;
+    while (control_server.tryPop(command)) {
+        bool desired = options.show_placeholders;
+        if (command == "placeholders" || command == "placeholders toggle")
+            desired = !options.show_placeholders;
+        else if (command == "placeholders on")
+            desired = true;
+        else if (command == "placeholders off")
+            desired = false;
+        else
+            continue;
+
+        options.show_placeholders = desired;
+        showToast(desired ? "占位图模式：开" : "占位图模式：关",
+                  desired ? ui::color::Amber : ui::color::Cyan);
+    }
+}
+
 void AppImpl::update()
 {
     const ImGuiIO& io = ImGui::GetIO();
@@ -185,6 +209,7 @@ void AppImpl::update()
     screen_hint = screen_buffer;
 
     drainAsync();
+    handleControlCommands();
 
     const double now = ImGui::GetTime();
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
@@ -214,8 +239,8 @@ void AppImpl::update()
     drawToast(ImGui::GetForegroundDrawList(), io.DisplaySize, now);
 }
 
-App::App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs)
-    : impl_(std::make_unique<AppImpl>(textures, fonts, font_prefs))
+App::App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs, AppOptions options)
+    : impl_(std::make_unique<AppImpl>(textures, fonts, font_prefs, options))
 {
 }
 

@@ -192,7 +192,8 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
                          float cover_height, double now)
 {
     (void)now;
-    ensureImage(video.cover_url, 640);
+    if (!options.show_placeholders)
+        ensureImage(video.cover_url, 640);
 
     const float card_height = cover_height + kCardTextBlockHeight;
     const std::string id = "##card_" + std::to_string(queue_index) + "_" + video.bvid;
@@ -201,7 +202,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     const ImVec2 p0 = pos;
     const ImVec2 p1(pos.x + card_width, pos.y + cover_height);
     const float rounding = 13.0f;
-    const ImTextureID texture = textures.get(video.cover_url);
+    const ImTextureID texture = options.show_placeholders ? ImTextureID_Invalid : textures.get(video.cover_url);
     if (texture != ImTextureID_Invalid) {
         dl->AddImageRounded(texture, p0, p1, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, rounding);
     } else {

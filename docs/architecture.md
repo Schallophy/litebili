@@ -16,6 +16,13 @@ main.mm（GLFW + Cocoa + Metal 窗口与渲染循环）
 - **AppImpl** 持有全部界面状态；每帧在 `ImGui::NewFrame()` 之后调用 `update()`，按“消费异步结果 → 更新登录轮询 → 处理快捷键 → 绘制”的顺序执行。
 - **ui_kit** 只处理视觉与交互原子能力。页面层负责排版，控件的内部布局由组件负责。
 
+## 运行中控制
+
+- `ControlServer` 在 `/tmp/litebili-<uid>.sock` 监听（权限 `0600`），由后台线程接收单行命令并回复 `ok`，再把合法命令放入互斥队列。
+- UI 线程每帧 `handleControlCommands()` 取出命令，只接受 `placeholders` / `placeholders on` / `placeholders off` / `placeholders toggle`，切换 `options.show_placeholders` 并弹 Toast。
+- CLI 客户端（同一二进制的 `--ctl` 模式）不初始化窗口，连接该套接字后退出；应用退出时停止监听线程并移除套接字文件。
+- 若已有实例在监听，新实例不抢占套接字；套接字残留但无人监听时会在启动时清理。
+
 ## 窗口与退出
 
 - 窗口关闭、菜单栏 `⌘Q` 与 Dock 的“退出”最终都由 AppKit 的终止流程转成 GLFW 的 `windowShouldClose`；主循环退出后 `AppImpl` 释放图片线程池并销毁 Metal 资源，进程结束。
@@ -46,7 +53,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 - `BatchFeed` 维护连续视频队列与当前窗口起点；每批窗口固定 8 个（4 列 × 2 行），接口返回的尾巴可以不足 8 个。
 - 页面在 `drawMain()` 里计算标题、批次导航条、视频网格的位置；`drawGrid()` 只按槽位 0..7 绘制 `itemInCurrentBatch(slot)`。
 - 卡片没有独立 ImGui 子窗口：用一个覆盖整张卡片的 `hitButton` 命中区域，之后在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据。卡片不做悬停视觉反馈；点击仍在默认浏览器打开视频页。
-- 封面来自 CDN 的 `480w_270h_1c.jpg` 规格，由 `ImageLoader` 下载并用 ImageIO 解码成不透明 RGBA8；`TextureCache` 以 URL 为键缓存 Metal 纹理。加载中或加载失败时显示单一纯色圆角占位。
+- 封面来自 CDN 的 `480w_270h_1c.jpg` 规格，由 `ImageLoader` 下载并用 ImageIO 解码成不透明 RGBA8；`TextureCache` 以 URL 为键缓存 Metal 纹理。加载中或加载失败时显示单一纯色圆角占位。运行中可用 `--ctl placeholders [on|off|toggle]` 强制视频卡片只显示纯色占位并跳过封面请求，也可立即恢复封面。
 - 批次变化不产生页面级滚动；网格高度根据可用高度计算封面高度，窗口缩到最小尺寸时仍保持两行完整可见。
 
 ## 登录流程

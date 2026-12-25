@@ -5,6 +5,7 @@
 #include "app.h"
 #include "batch_feed.h"
 #include "bilibili.h"
+#include "control.h"
 #include "font_catalog.h"
 #include "font_prefs.h"
 #include "image_loader.h"
@@ -155,7 +156,7 @@ inline constexpr ImU32 kAuthorDots[] = {
 };
 
 struct AppImpl {
-    AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreferences font_prefs_ref);
+    AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreferences font_prefs_ref, AppOptions options_ref);
 
     void update();
 
@@ -202,6 +203,7 @@ struct AppImpl {
     bool takeFontReload(FontPreferences& out);
     void applyFonts(const ui::Fonts& new_fonts);
 
+    void handleControlCommands();
     void showToast(const std::string& message, ImU32 accent);
     void drawToast(ImDrawList* dl, ImVec2 display, double now);
 
@@ -226,6 +228,7 @@ struct AppImpl {
 
     TextureCache& textures;
     ui::Fonts fonts;
+    AppOptions options;
     ImageLoader image_loader;
     std::shared_ptr<AsyncState> async_state;
     std::string data_dir;
@@ -290,4 +293,7 @@ struct AppImpl {
     std::string toast_message;
     ImU32 toast_accent = ui::color::Cyan;
     double toast_expires_at = 0.0;
+
+    // 运行中本地控制通道（最后声明，析构时先停线程并移除套接字）。
+    ControlServer control_server;
 };

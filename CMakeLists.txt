@@ -30,6 +30,7 @@ add_library(litebili_core STATIC
     src/http.cpp
     src/bilibili.cpp
     src/storage.cpp
+    src/control.cpp
     src/font_catalog.cpp
     src/font_prefs.cpp
     src/image_loader.cpp

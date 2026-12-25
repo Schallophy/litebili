@@ -8,9 +8,13 @@
 class TextureCache;
 struct AppImpl;
 
+struct AppOptions {
+    bool show_placeholders = false; // 视频卡片强制显示纯色占位图
+};
+
 class App {
 public:
-    App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs);
+    App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs, AppOptions options = {});
     ~App();
 
     App(const App&) = delete;

@@ -8,6 +8,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "app.h"
+#include "control.h"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_metal.h"
@@ -16,8 +17,10 @@
 #include "ui_kit.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 namespace {
 
@@ -44,10 +47,69 @@ void configureImGuiStyle()
     style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.55f, 0.6f, 0.68f, 0.5f);
 }
 
+void printControlUsage()
+{
+    std::fprintf(stderr,
+                 "用法：litebili --ctl placeholders [on|off|toggle]\n"
+                 "  对正在运行的实例切换视频卡片占位图\n");
+}
+
+int runControlCli(int argc, char** argv)
+{
+    if (argc < 3) {
+        printControlUsage();
+        return 2;
+    }
+    const std::string action = argv[2];
+    if (action != "placeholders") {
+        printControlUsage();
+        return 2;
+    }
+
+    std::string command = "placeholders";
+    if (argc == 4) {
+        const std::string value = argv[3];
+        if (value == "on" || value == "off")
+            command += " " + value;
+        else if (value == "toggle")
+            command += " toggle";
+        else {
+            printControlUsage();
+            return 2;
+        }
+    } else if (argc > 4) {
+        printControlUsage();
+        return 2;
+    }
+
+    std::string response;
+    std::string error;
+    if (!sendControlCommand(controlSocketPath(), command, response, error)) {
+        std::fprintf(stderr, "litebili: %s\n", error.c_str());
+        return 1;
+    }
+
+    if (command == "placeholders on")
+        std::printf("占位图模式：开\n");
+    else if (command == "placeholders off")
+        std::printf("占位图模式：关\n");
+    else
+        std::printf("已切换占位图模式\n");
+    return 0;
+}
+
 } // namespace
 
-int main(int, char**)
+int main(int argc, char** argv)
 {
+    if (argc > 1) {
+        if (std::string(argv[1]) == "--ctl")
+            return runControlCli(argc, argv);
+        std::fprintf(stderr, "litebili: 未知参数 %s\n", argv[1]);
+        printControlUsage();
+        return 2;
+    }
+
     glfwSetErrorCallback(glfwErrorCallback);
     if (!glfwInit())
         return 1;

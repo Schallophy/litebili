@@ -118,6 +118,20 @@ python3 scripts/generate_icon.py   # 需要 Pillow 与 macOS iconutil
 - 登录 Cookie 同时以 `0600` 权限保存；不要把该文件提交到仓库或分享给他人。
 - 自定义字体设置保存在 `~/Library/Application Support/litebili/font-settings.json`，只记录本机字体文件路径与所选家族；不复制字体文件。
 
+## 运行中 CLI 控制
+
+通过本地 Unix socket 控制正在运行的实例，不需要重启：
+
+```sh
+./build/litebili.app/Contents/MacOS/litebili --ctl placeholders          # 切换占位图
+./build/litebili.app/Contents/MacOS/litebili --ctl placeholders on       # 强制显示纯色占位
+./build/litebili.app/Contents/MacOS/litebili --ctl placeholders off      # 恢复显示封面
+```
+
+- 开启时视频卡片只显示纯色占位图并停止请求封面；关闭后当前可见卡片会立即开始加载封面。
+- 切换后应用内会弹出“占位图模式：开 / 关”的 Toast。
+- 控制通道为 `/tmp/litebili-<uid>.sock`，权限 `0600`，只接受占位图切换命令；未运行时执行会提示“未找到运行中的实例”。
+
 ## 本地检查开关
 
 仅用于截图与冒烟检查，正常启动不触发：
