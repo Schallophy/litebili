@@ -662,20 +662,50 @@ void icon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 col
         break;
     }
     case Icon::Qr: {
-        const float q = 0.30f;
-        const float t = std::max(1.4f, stroke * 0.85f);
-        for (int sx = -1; sx <= 1; sx += 2) {
-            for (int sy = -1; sy <= 1; sy += 2) {
-                if (sx == 1 && sy == 1)
+        // 11×11 模块网格：三个角各占 5×5 的定位图案，右下 5×5 放数据点。
+        // 圆角方环 + 实心内点替代细碎描边，缩到按钮尺寸仍能一眼认出二维码。
+        const float module = size * 0.08f;
+        const float origin_x = center.x - module * 5.5f;
+        const float origin_y = center.y - module * 5.5f;
+        const float finder_size = module * 5.0f;
+        const float finder_thickness = module * 1.15f;
+        const float finder_radius = module * 0.55f;
+        const float dot_size = module * 1.05f;
+        const float dot_radius = module * 0.22f;
+
+        constexpr int kFinderCols[] = {0, 6, 0};
+        constexpr int kFinderRows[] = {0, 0, 6};
+        for (size_t i = 0; i < 3; ++i) {
+            const ImVec2 a(origin_x + static_cast<float>(kFinderCols[i]) * module,
+                           origin_y + static_cast<float>(kFinderRows[i]) * module);
+            const ImVec2 b(a.x + finder_size, a.y + finder_size);
+            draw_list->AddRect(a, b, color, finder_radius, 0, finder_thickness);
+            const ImVec2 c(a.x + finder_size * 0.5f, a.y + finder_size * 0.5f);
+            draw_list->AddRectFilled(ImVec2(c.x - dot_size * 0.5f, c.y - dot_size * 0.5f),
+                                     ImVec2(c.x + dot_size * 0.5f, c.y + dot_size * 0.5f),
+                                     color, dot_radius);
+        }
+
+        // 右下数据区：成对色块与零散单点错开，避免变成规则棋盘。
+        constexpr const char* kDataRows[] = {
+            "##.#.",
+            "#....",
+            "..##.",
+            "#.#..",
+            ".#.##",
+        };
+        const float pixel_size = module * 1.04f;
+        for (int row = 0; row < 5; ++row) {
+            for (int col = 0; col < 5; ++col) {
+                if (kDataRows[row][col] != '#')
                     continue;
-                const ImVec2 a = P(sx * q - (sx > 0 ? 0.0f : 0.30f), sy * q - (sy > 0 ? 0.0f : 0.30f));
-                const ImVec2 b = P(sx * q + (sx < 0 ? 0.0f : 0.30f), sy * q + (sy < 0 ? 0.0f : 0.30f));
-                draw_list->AddRect(a, b, color, size * 0.05f, 0, t);
+                const float cx = origin_x + (6.0f + static_cast<float>(col) + 0.5f) * module;
+                const float cy = origin_y + (6.0f + static_cast<float>(row) + 0.5f) * module;
+                draw_list->AddRectFilled(ImVec2(cx - pixel_size * 0.5f, cy - pixel_size * 0.5f),
+                                         ImVec2(cx + pixel_size * 0.5f, cy + pixel_size * 0.5f),
+                                         color, dot_radius);
             }
         }
-        draw_list->AddRectFilled(P(0.08f, 0.08f), P(0.32f, 0.32f), color, size * 0.05f);
-        draw_list->AddRectFilled(P(-0.16f, -0.16f), P(-0.03f, -0.03f), color, size * 0.03f);
-        draw_list->AddRectFilled(P(-0.18f, 0.10f), P(-0.05f, 0.23f), color, size * 0.03f);
         break;
     }
     case Icon::Check: {
