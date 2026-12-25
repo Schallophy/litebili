@@ -86,7 +86,9 @@ tickLogin()  （每 ~2s，单飞）
   - 每个家族内自动挑选常规与粗体 face；若家族只有常规字重（或仅斜体变体），则用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好文件只保存 `path` 与 `family`。
   - 应用设置时写入 `font-settings.json`，主循环在下一帧前调用 `ui::loadFonts()`：`ClearFonts()` 后加载自定义字体家族。ImGui 的字体纹理更新由 Metal 后端自动处理。
   - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。
+  - 字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用同一份映射；同一 TTC 的正文 / 粗体 face 共享映射，`ImFontConfig::FontDataOwnedByAtlas=false`，避免把几十 MB 的字体文件复制进堆内存。映射由 `Fonts::font_files` 保持存活，字体重新加载完成后释放旧映射。
   - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
+- **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
 - **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下、焦点环和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。
 - **换行**：`wrapText()` 按词 / 汉字切分，行尾标点允许小幅悬挂，超过最大行数时在最后一行内省略。
 

@@ -4,6 +4,7 @@
 #include "imgui.h"
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,12 +15,33 @@ inline ImVec2 operator*(ImVec2 a, float s) { return ImVec2(a.x * s, a.y * s); }
 
 namespace ui {
 
+// 字体文件只读映射：同一文件的所有 face / 字重共享一份映射，由内核按需分页，
+// 不再把几十 MB 的 TTC 复制进堆内存。
+class FontFile {
+public:
+    static std::shared_ptr<const FontFile> open(const std::string& path);
+    ~FontFile();
+
+    FontFile(const FontFile&) = delete;
+    FontFile& operator=(const FontFile&) = delete;
+    const unsigned char* data() const { return data_; }
+    size_t size() const { return size_; }
+
+private:
+    FontFile() = default;
+    const unsigned char* data_ = nullptr;
+    size_t size_ = 0;
+    void* mapping_ = nullptr;
+    size_t mapping_size_ = 0;
+};
+
 struct Fonts {
     ImFont* regular = nullptr; // 正文字重
     ImFont* bold = nullptr;    // 加粗字重
     std::string regular_label; // 当前生效字体（用于设置界面展示）
     std::string bold_label;
     std::string notice;        // 非空表示发生了回退，需要在界面上提示
+    std::vector<std::shared_ptr<const FontFile>> font_files; // 保持字体映射存活
 };
 
 Fonts loadFonts(const FontPreferences& preferences);

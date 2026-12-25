@@ -103,6 +103,7 @@ int main(int, char**)
     layer.framebufferOnly = YES;
     layer.opaque = YES;
     layer.contentsScale = ns_window.backingScaleFactor;
+    layer.maximumDrawableCount = 2; // 双缓冲即可，减少一个全屏 drawable（约 16 MB）
     ns_window.contentView.wantsLayer = YES;
     ns_window.contentView.layer = layer;
 

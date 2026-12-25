@@ -5,6 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <unordered_map>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <cstdint>
 #include <cstring>
 #include <unistd.h>
@@ -171,6 +175,36 @@ void appendPoints(std::vector<ImVec2>& dst, const std::vector<ImVec2>& src, bool
 
 } // namespace
 
+std::shared_ptr<const FontFile> FontFile::open(const std::string& path)
+{
+    if (path.empty())
+        return nullptr;
+    const int fd = ::open(path.c_str(), O_RDONLY);
+    if (fd < 0)
+        return nullptr;
+    struct stat info {};
+    if (::fstat(fd, &info) != 0 || info.st_size <= 0) {
+        ::close(fd);
+        return nullptr;
+    }
+    void* mapping = ::mmap(nullptr, static_cast<size_t>(info.st_size), PROT_READ, MAP_PRIVATE, fd, 0);
+    ::close(fd);
+    if (mapping == MAP_FAILED)
+        return nullptr;
+    std::shared_ptr<FontFile> file(new FontFile());
+    file->data_ = static_cast<const unsigned char*>(mapping);
+    file->size_ = static_cast<size_t>(info.st_size);
+    file->mapping_ = mapping;
+    file->mapping_size_ = file->size_;
+    return file;
+}
+
+FontFile::~FontFile()
+{
+    if (mapping_ && mapping_ != MAP_FAILED)
+        ::munmap(mapping_, mapping_size_);
+}
+
 Fonts loadFonts(const FontPreferences& preferences)
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -181,18 +215,35 @@ Fonts loadFonts(const FontPreferences& preferences)
     const bool has_pingfang = !pingfang_path.empty() && ::access(pingfang_path.c_str(), R_OK) == 0;
     const bool has_hiragino = ::access(hiragino_path, R_OK) == 0;
 
-    auto readable = [](const std::string& path) {
-        return !path.empty() && ::access(path.c_str(), R_OK) == 0;
+    std::unordered_map<std::string, std::shared_ptr<const FontFile>> opened_files;
+    auto openFontFile = [&](const std::string& path) -> std::shared_ptr<const FontFile> {
+        if (path.empty())
+            return nullptr;
+        const auto it = opened_files.find(path);
+        if (it != opened_files.end())
+            return it->second;
+        std::shared_ptr<const FontFile> file = FontFile::open(path);
+        if (file)
+            opened_files.emplace(path, file);
+        return file;
+    };
+
+    auto makeConfig = [](int face, bool synthetic_bold) {
+        ImFontConfig config;
+        config.FontNo = static_cast<ImU32>(std::max(face, 0));
+        config.FontDataOwnedByAtlas = false;
+        if (synthetic_bold)
+            config.FontLoaderFlags |= ImGuiFreeTypeLoaderFlags_Bold;
+        return config;
     };
 
     auto addFace = [&](const std::string& path, int face, bool synthetic_bold) -> ImFont* {
-        if (!readable(path))
+        const std::shared_ptr<const FontFile> file = openFontFile(path);
+        if (!file)
             return nullptr;
-        ImFontConfig config;
-        config.FontNo = static_cast<ImU32>(std::max(face, 0));
-        if (synthetic_bold)
-            config.FontLoaderFlags |= ImGuiFreeTypeLoaderFlags_Bold;
-        return io.Fonts->AddFontFromFileTTF(path.c_str(), 16.0f, &config);
+        ImFontConfig config = makeConfig(face, synthetic_bold);
+        return io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(file->data()),
+                                              static_cast<int>(file->size()), 16.0f, &config);
     };
 
     auto addCustomFace = [&](const std::string& path, int face, const std::string& fallback_path,
@@ -201,11 +252,14 @@ Fonts loadFonts(const FontPreferences& preferences)
         if (!font)
             return nullptr;
         // 自定义字体缺少的中文字形由系统字体补齐；同一张 face 不重复合并。
-        if (readable(fallback_path) && !(fallback_path == path && fallback_face == face)) {
-            ImFontConfig merge;
-            merge.FontNo = static_cast<ImU32>(std::max(fallback_face, 0));
-            merge.MergeMode = true;
-            io.Fonts->AddFontFromFileTTF(fallback_path.c_str(), 16.0f, &merge);
+        if (!(fallback_path == path && fallback_face == face)) {
+            const std::shared_ptr<const FontFile> fallback = openFontFile(fallback_path);
+            if (fallback) {
+                ImFontConfig merge = makeConfig(fallback_face, false);
+                merge.MergeMode = true;
+                io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(fallback->data()),
+                                               static_cast<int>(fallback->size()), 16.0f, &merge);
+            }
         }
         return font;
     };
@@ -282,12 +336,10 @@ Fonts loadFonts(const FontPreferences& preferences)
                 custom_ok = true;
                 fonts.regular = regular;
                 fonts.bold = bold;
-                const std::string regular_label = resolved.family
+                fonts.regular_label = resolved.family
                     + (resolved.regular_style.empty() ? "" : " " + resolved.regular_style);
-                const std::string bold_label = resolved.family
+                fonts.bold_label = resolved.family
                     + (resolved.bold_style.empty() ? "" : " " + resolved.bold_style);
-                fonts.regular_label = regular_label;
-                fonts.bold_label = bold_label;
             }
         }
         if (!custom_ok)
@@ -302,6 +354,9 @@ Fonts loadFonts(const FontPreferences& preferences)
     }
     if (custom_failed)
         fonts.notice = "自定义字体不可用，已使用默认字体";
+    fonts.font_files.reserve(opened_files.size());
+    for (const auto& [path, file] : opened_files)
+        fonts.font_files.push_back(file);
     io.FontDefault = fonts.regular;
     return fonts;
 }
