@@ -71,6 +71,8 @@ void printHeadlessUsage()
         "动作（坐标为逻辑视口点，左上原点）：\n"
         "  wait MS | sleep MS    按 60Hz 泵帧并真实等待\n"
         "  click X Y             鼠标移动到 X,Y，按下、松开并等待控件处理\n"
+        "  click ID              按 Accessibility ID 找到控件中心，再注入同样的真实鼠标点击\n"
+        "  click-id ID           click ID 的显式别名\n"
         "  move X Y              鼠标移动 / 悬停\n"
         "  wheel X Y DY          在 X,Y 处滚动，DY>0 向上，DY<0 向下\n"
         "  press ID              通过 Accessibility 语义 ID 执行 AXPress\n"
@@ -446,6 +448,40 @@ ImGuiKey keyFromName(const std::string& name)
     return ImGuiKey_None;
 }
 
+std::string normalizeControlId(std::string_view raw)
+{
+    while (!raw.empty() && raw.front() == '#')
+        raw.remove_prefix(1);
+    return std::string(raw);
+}
+
+// 把 Accessibility 快照里的控件矩形换算成视口逻辑坐标中心，供真实鼠标事件命中。
+bool controlCenter(const std::string& raw_id, float& x, float& y, std::string& error)
+{
+    const std::string id = normalizeControlId(raw_id);
+    for (const ui::a11y::Node& node : ui::a11y::nodes()) {
+        if (node.id != id)
+            continue;
+        if (!node.enabled) {
+            error = "控件当前不可用：" + id;
+            return false;
+        }
+        if (node.role == ui::a11y::Role::Group || node.role == ui::a11y::Role::StaticText) {
+            error = "该语义节点不是可点击控件：" + id;
+            return false;
+        }
+        if (node.frame.w <= 0.0f || node.frame.h <= 0.0f) {
+            error = "控件没有可见区域：" + id;
+            return false;
+        }
+        x = node.frame.x + node.frame.w * 0.5f;
+        y = node.frame.y + node.frame.h * 0.5f;
+        return true;
+    }
+    error = "当前界面找不到控件：" + id;
+    return false;
+}
+
 } // namespace
 
 int runHeadless(int argc, char** argv)
@@ -699,12 +735,23 @@ int runHeadless(int argc, char** argv)
                 } else {
                     script_ok = false;
                 }
+            } else if ((command == "click" && tokens.size() == 2) || (command == "click-id" && tokens.size() >= 2)) {
+                float x = 0.0f;
+                float y = 0.0f;
+                std::string target_error;
+                if (controlCenter(tokens[1], x, y, target_error)) {
+                    click(x, y);
+                } else {
+                    std::fprintf(stderr, "litebili headless: %s\n", target_error.c_str());
+                    script_ok = false;
+                }
             } else if (command == "click" && tokens.size() >= 3) {
                 double x = 0.0;
                 double y = 0.0;
                 if (parseFloat(tokens[1], x) && parseFloat(tokens[2], y)) {
                     click(static_cast<float>(x), static_cast<float>(y));
                 } else {
+                    std::fprintf(stderr, "litebili headless: click 需要 X Y 或一个控件 ID：%s\n", line.c_str());
                     script_ok = false;
                 }
             } else if (command == "move" && tokens.size() >= 3) {

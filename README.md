@@ -162,9 +162,9 @@ $BIN --headless --theme dark --placeholders --wait 1200 \
 
 # 按坐标点击侧栏“设置”，再用语义动作改字体并截图
 $BIN --headless --theme dark --placeholders --actions "
-  click 106 692; wait 150; screenshot /tmp/litebili-settings.png
-  set font_family_input Songti SC; wait 150; screenshot /tmp/litebili-fonts.png
-  press font_family_option_0; wait 600; screenshot /tmp/litebili-songti.png
+  click nav_settings; wait 150; screenshot /tmp/litebili-settings.png
+  click font_family_input; type Songti SC; wait 150; screenshot /tmp/litebili-fonts.png
+  click font_family_option_0; wait 600; screenshot /tmp/litebili-songti.png
 "
 
 # 脚本从 stdin 读取；--scale 2 输出 Retina 物理像素
@@ -172,7 +172,7 @@ printf 'press nav_settings\nwait 80\npress theme_light\nwait 120\nscreenshot /tm
   $BIN --headless --theme dark --scale 2 --script -
 ```
 
-- 坐标是逻辑视口点（左上原点），`--size` 可改视口；`click` 依次泵送移动、按下、松开帧，`wheel` 注入 `io.AddMouseWheelEvent`。
+- `click ID` 直接按 Accessibility ID 找当前控件矩形中心，再注入真实鼠标点击，不需要写坐标，例如 `click nav_settings`、`click theme_light`、`click font_family_option_0`；点击输入框用 `click font_family_input`。`click-id ID` 是显式别名；`press ID` 则直接走语义 `AXPress`，不经过鼠标命中。`click X Y` 仍支持逻辑视口坐标（左上原点），`--size` 可改视口；所有点击都依次泵送移动、按下、松开帧，`wheel` 注入 `io.AddMouseWheelEvent`。
 - `press ID` / `set ID VALUE` 复用 Accessibility 的排队通道，ID 与 `--ax` JSON 中一致（如 `nav_settings`、`theme_light`、`font_family_input`、`font_family_option_0`）。
 - `--data-dir PATH` 可复用或保留状态；不指定时自动创建临时目录并在退出时删除。`--placeholders` 不下载封面；推荐 / 热门文字仍来自真实网络请求。
 - `--actions` 用分号或换行分隔；`--script -` 从 stdin 读取，`#` 开头为注释。完整命令见 `$BIN --headless --help`。
