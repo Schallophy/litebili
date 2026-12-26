@@ -79,15 +79,6 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     const bool next_spinning = feed.pending() == FetchPurpose::AppendNextBatch
         || feed.queuedAction() == QueuedAction::Next;
 
-    const float side_radius = kBatchButtonSize * 0.5f;
-    const ImVec2 prev_center = origin + ImVec2(side_radius, side_radius);
-    const ImVec2 next_center = origin
-        + ImVec2((kBatchButtonSize + kBatchButtonGap) * 2.0f + side_radius, side_radius);
-    for (const ImVec2 center : {prev_center, next_center}) {
-        dl->AddCircleFilled(center, side_radius, ui::color::Surface);
-        dl->AddCircle(center, side_radius - ui::stroke::hairline, ui::color::Line, 0, ui::stroke::hairline);
-    }
-
     ui::ButtonSpec prev;
     prev.leading_icon = ui::Icon::ChevronLeft;
     prev.style = ui::ButtonStyle::GhostLight;
