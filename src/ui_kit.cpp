@@ -829,7 +829,8 @@ ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
     ButtonState state;
     ImGui::SetCursorScreenPos(pos);
     const bool activated = ImGui::InvisibleButton(id, size);
-    state.hovered = !ImGui::GetIO().AppFocusLost && ImGui::IsItemHovered();
+    // 应用失焦时仍允许悬停高亮与手型光标，便于直接看到可点击控件并单击激活窗口。
+    state.hovered = ImGui::IsItemHovered();
     state.active = enabled && ImGui::IsItemActive();
     state.focused = ImGui::IsItemFocused();
     // 系统 UI tree 的 AXPress 与鼠标点击走同一条处理路径；禁用时不消费，避免延后误触。

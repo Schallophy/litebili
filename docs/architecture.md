@@ -40,6 +40,7 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 - 每帧从 `[view convertRectToBacking:view.bounds]` 取得实际像素尺寸更新 `drawableSize`；ImGui 的布局尺寸由 `view.bounds` 的点数决定，侧栏宽度和图标比例不随窗口缩放变化。`contentsGravity = kCAGravityTopLeft` 仅作为极端掉帧时的防拉伸保护。
 - 启动时加载字体与 ImGui 后端，创建 `TextureCache` 与 `App`。`applicationShouldTerminateAfterLastWindowClosed:` 返回 `NO`：`⌘W`、`performClose:` 与红色关闭按钮只关闭窗口并停掉 timer，进程和 `App` 继续留在 Dock；`applicationShouldHandleReopen:hasVisibleWindows:` 在 Dock 图标被点击时重新 order front 同一窗口并恢复 timer。只有菜单 `⌘Q` 等真正终止时才走 `applicationWillTerminate:`，停止 timer 并调用 `shutdownApplication()` 释放 `App` / `TextureCache`、移除控制套接字并关闭 ImGui 后端；`[NSApp run]` 返回后再做幂等清理。
 - 透明标题栏被全尺寸内容视图覆盖，顶部 28pt 由 `LiteBiliView mouseDown:` 接管：双击时读取 `AppleActionOnDoubleClick`，`Minimize` 调 `performMiniaturize:`，`None` 忽略，其余按系统默认调用 `performZoom:` 在标准窗口与当前尺寸间切换。主菜单“文件 → 关闭窗口”绑定 `performClose:` 与 `⌘W`。
+- **非活动窗口悬停与首次点击**：`LiteBiliView acceptsFirstMouse:` 返回 `YES`，其他应用处于前台时，首次点击本窗口既完成激活也直接送入 ImGui 命中。由于失焦后 AppKit 不再向本窗口投递 `mouseMoved`，`syncNativePointer()` 每帧从 `[NSEvent mouseLocation]` 读取真实指针，并用 `+[NSWindow windowNumberAtPoint:belowWindowWithWindowNumber:]` 确认本窗口确实位于指针最上层，再把视口坐标喂给 `io.AddMousePosEvent`；指针离开或被其他窗口遮挡时送入视口外。`hitButton()` 的 hover 不再被 `io.AppFocusLost` 屏蔽，因此失焦状态下指针移入可点击区域会立即出现悬停样式与手型光标，单击即可交互。失焦帧仍由 ImGui 清除键盘与按下状态，避免按键粘滞。
 - 窗口最小化、隐藏或完全被遮挡时 `canRender()` 返回 false，不调用 `nextDrawable`；timer 仍只做一次轻量检查。后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
 
 ## Debug 模式（编译期隔离）

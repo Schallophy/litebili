@@ -178,6 +178,13 @@ void renderNativeFrame(NativeContext* context);
     return YES;
 }
 
+- (BOOL)acceptsFirstMouse:(NSEvent*)event
+{
+    // 非活动窗口的第一次点击既激活窗口，也直接交给 ImGui 命中控件，不需要先点一次“取焦点”。
+    (void)event;
+    return YES;
+}
+
 - (BOOL)isAccessibilityElement
 {
     return YES;
@@ -364,6 +371,27 @@ bool canRender(const NativeContext& context)
     return (window.occlusionState & NSWindowOcclusionStateVisible) != 0;
 }
 
+// 每帧从 WindowServer 读取真实指针位置。应用失焦时 ImGui 收不到本窗口的 mouseMoved，
+// 这里在指针确实位于本窗口最上层时持续喂给 ImGui，离开或被其他窗口遮挡则移出视口。
+void syncNativePointer(NSWindow* window, NSView* view)
+{
+    if (!window || !view)
+        return;
+    ImGuiIO& io = ImGui::GetIO();
+    const NSPoint screen_point = [NSEvent mouseLocation];
+    const NSInteger top_window = [NSWindow windowNumberAtPoint:screen_point belowWindowWithWindowNumber:0];
+    if (top_window != window.windowNumber) {
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        return;
+    }
+    NSPoint point = [window convertPointFromScreen:screen_point];
+    point = [view convertPoint:point fromView:nil];
+    const float x = static_cast<float>(point.x);
+    const float y = view.isFlipped ? static_cast<float>(point.y)
+                                   : static_cast<float>(view.bounds.size.height - point.y);
+    io.AddMousePosEvent(x, y);
+}
+
 void renderNativeFrame(NativeContext* context)
 {
     if (!context || context->rendering || !canRender(*context))
@@ -397,6 +425,7 @@ void renderNativeFrame(NativeContext* context)
     [encoder pushDebugGroup:@"LiteBili"];
     ImGui_ImplMetal_NewFrame(context->render_pass);
     ImGui_ImplOSX_NewFrame(view);
+    syncNativePointer(window, view);
     ImGui::NewFrame();
     context->app->update();
     publishAccessibility(context);
