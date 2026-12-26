@@ -223,6 +223,48 @@ FontFileInfo inspectFontFile(const std::string& path, size_t max_faces)
     return info;
 }
 
+bool fontFaceSupportsChineseUI(const std::string& path, int face_index)
+{
+    if (path.empty() || face_index < 0)
+        return false;
+    FT_Library library = nullptr;
+    if (FT_Init_FreeType(&library) != 0)
+        return false;
+    FT_Face face = nullptr;
+    bool supported = false;
+    if (FT_New_Face(library, path.c_str(), static_cast<FT_Long>(face_index), &face) == 0) {
+        if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) == 0) {
+            // 常用简体字覆盖检查：能同时提供这些字形，才让它负责整套中文界面的行高与字面。
+            static constexpr FT_ULong kRequired[] = {
+                0x4E2D, // 中
+                0x6587, // 文
+                0x5B57, // 字
+                0x4F53, // 体
+                0x8BBE, // 设
+                0x7F6E, // 置
+                0x9996, // 首
+                0x9875, // 页
+                0x70ED, // 热
+                0x95E8, // 门
+                0x8D26, // 账
+                0x53F7, // 号
+                0x767B, // 登
+                0x5F55, // 录
+            };
+            supported = true;
+            for (FT_ULong codepoint : kRequired) {
+                if (FT_Get_Char_Index(face, codepoint) == 0) {
+                    supported = false;
+                    break;
+                }
+            }
+        }
+        FT_Done_Face(face);
+    }
+    FT_Done_FreeType(library);
+    return supported;
+}
+
 std::string fontFaceDisplayLabel(const FontFileInfo& info, int face_index, const std::string& fallback)
 {
     const auto it = std::find_if(info.faces.begin(), info.faces.end(), [&](const FontFaceInfo& face) {

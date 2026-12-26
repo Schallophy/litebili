@@ -43,6 +43,7 @@ struct Fonts {
     std::string bold_label;
     std::string family_label;  // 仅字体家族名，用于设置页输入框与选项
     std::string notice;        // 非空表示发生了回退，需要在界面上提示
+    bool custom_unsupported = false; // 自定义字体不含中文，已被拒绝并回退默认
     std::vector<std::shared_ptr<const FontFile>> font_files; // 保持字体映射存活
 };
 

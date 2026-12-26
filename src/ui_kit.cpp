@@ -359,34 +359,41 @@ Fonts loadFonts(const FontPreferences& preferences)
     fonts.icons = icon_font;
     bool custom_ok = false;
     bool custom_failed = false;
+    bool custom_unsupported = false;
 
     if (preferences.hasCustom()) {
         const FontFileInfo info = inspectFontFile(preferences.path, 128);
         const ResolvedFont resolved = info.error.empty()
             ? resolveFontFamily(info, preferences.family) : ResolvedFont{};
         if (resolved.valid) {
-            ImFont* regular = addCustomFace(preferences.path, resolved.regular_face, cjk_fallback_path,
-                                            cjk_fallback_regular_face, false);
-            ImFont* bold = nullptr;
-            if (resolved.bold_face >= 0) {
-                bold = addCustomFace(preferences.path, resolved.bold_face, cjk_fallback_path,
-                                     cjk_fallback_bold_face, false);
+            // 只有拉丁字形的字体不接管整套中文界面：否则英文 / 数字是主字体、中文是回退字体，
+            // 两套字形在字面高度、笔画粗细和合成粗体上无法稳定匹配。
+            if (!fontFaceSupportsChineseUI(preferences.path, resolved.regular_face)) {
+                custom_unsupported = true;
             } else {
-                bold = addCustomFace(preferences.path, resolved.regular_face, cjk_fallback_path,
-                                     cjk_fallback_bold_face, resolved.synthetic_bold);
-            }
-            if (regular && bold) {
-                custom_ok = true;
-                fonts.regular = regular;
-                fonts.bold = bold;
-                fonts.regular_label = resolved.family
-                    + (resolved.regular_style.empty() ? "" : " " + resolved.regular_style);
-                fonts.bold_label = resolved.family
-                    + (resolved.bold_style.empty() ? "" : " " + resolved.bold_style);
-                fonts.family_label = resolved.family;
+                ImFont* regular = addCustomFace(preferences.path, resolved.regular_face, cjk_fallback_path,
+                                                cjk_fallback_regular_face, false);
+                ImFont* bold = nullptr;
+                if (resolved.bold_face >= 0) {
+                    bold = addCustomFace(preferences.path, resolved.bold_face, cjk_fallback_path,
+                                         cjk_fallback_bold_face, false);
+                } else {
+                    bold = addCustomFace(preferences.path, resolved.regular_face, cjk_fallback_path,
+                                         cjk_fallback_bold_face, resolved.synthetic_bold);
+                }
+                if (regular && bold) {
+                    custom_ok = true;
+                    fonts.regular = regular;
+                    fonts.bold = bold;
+                    fonts.regular_label = resolved.family
+                        + (resolved.regular_style.empty() ? "" : " " + resolved.regular_style);
+                    fonts.bold_label = resolved.family
+                        + (resolved.bold_style.empty() ? "" : " " + resolved.bold_style);
+                    fonts.family_label = resolved.family;
+                }
             }
         }
-        if (!custom_ok)
+        if (!custom_ok && !custom_unsupported)
             custom_failed = true;
     }
 
@@ -397,8 +404,12 @@ Fonts loadFonts(const FontPreferences& preferences)
         fonts.bold_label = labelFor(default_bold_path, default_bold_face, "系统默认 · Semibold");
         fonts.family_label = familyFor(default_regular_path, default_regular_face, "系统默认");
     }
-    if (custom_failed)
+    if (custom_unsupported) {
+        fonts.notice = "所选字体不含中文字形，已使用默认字体";
+        fonts.custom_unsupported = true;
+    } else if (custom_failed) {
         fonts.notice = "自定义字体不可用，已使用默认字体";
+    }
     fonts.font_files.reserve(opened_files.size());
     for (const auto& [path, file] : opened_files)
         fonts.font_files.push_back(file);

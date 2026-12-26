@@ -112,8 +112,8 @@ tickLogin()  （每 ~2s，单飞）
 - **字体选择与输入**：
   - 设置页字体行左侧只显示“字体”标题；当前家族名（`Fonts::family_label`，纯家族名如 `PingFang SC`）显示在右侧 `InputText` 中，不再在左侧重复显示。未聚焦时输入框回显当前家族；点击聚焦后全选文本，未修改时列出全部候选，开始输入后按大小写不敏感的包含关系过滤。
   - 候选来自 CoreText 的 `platform::installedFontFamilies()`（排序并过滤隐藏字体）；浮层最多显示 6 行，鼠标滚轮 / 触控板按行滚动并显示细滚动条，`↑` / `↓` 移动高亮并自动滚入视野、`Enter` 应用、`Esc` 取消、鼠标点击直接应用。应用后清除输入框焦点并回显新家族；浮动列表覆盖在设置面板之上，不推动布局。
-  - 选中后 `AppImpl::applyFontFamilyName()` 用 `platform::fontFilePathForFamily()` 找到字体文件，经 `font_catalog` 的 FreeType 枚举验证并解析常规 / 粗体 face；只有常规字重时使用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好写入 `font-settings.json`，主循环在帧间调用 `ui::loadFonts()` 热重载。自定义字体时显示「恢复默认」，清空偏好并恢复系统默认。
-  - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用映射，映射由 `Fonts::font_files` 保持存活。
+  - 选中后 `AppImpl::applyFontFamilyName()` 用 `platform::fontFilePathForFamily()` 找到字体文件，经 `font_catalog` 的 FreeType 枚举验证并解析常规 / 粗体 face；只有常规字重时使用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。随后必须通过 `fontFaceSupportsChineseUI(path, regular_face)`：检查 Unicode charmap 里是否同时包含「中文字体设置首页热门账号登录」等常用简体字形。纯拉丁字体即使能正常枚举也直接拒绝并提示改选，不写偏好、不触发热重载；否则英文 / 数字来自主字体、中文来自回退字体，宽字面的纯西文字体再叠加合成粗体，会让中英文墨迹大小与笔画粗细明显不一致。
+  - 自定义中文字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并，只用于该字体内部的个别缺字、标点或符号兜底，不再承担整套中文显示。字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用映射，映射由 `Fonts::font_files` 保持存活。`loadFonts()` 对偏好里的纯拉丁字体同样拒绝并回退默认，置 `Fonts::custom_unsupported`；`AppImpl` 构造时清除并保存无效偏好，因此旧版本残留的 Microsoft Sans Serif 等配置会在下次启动自动恢复 `PingFang SC` 并提示原因。
   - 旧的字体文件选择弹窗代码仍保留作 `LITEBILI_OPEN_FONTS` 本地检查入口，不再是设置页的默认交互。
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
 - **配色与主题**：`ui::color` 是唯一调色板，token 随主题动态更新；`theme.cpp` 保存浅色 / 深色两套色值，页面和控件只引用 token。所有深色表面都是中性石墨灰，不混入蓝绿色相；天青（`#0EA5E9`）用于导航与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。浅色主题为浅石墨侧栏 + 雾白画布 + 白卡片 + 深墨字；深色主题为深石墨侧栏 + 石墨画布 / 抬升面板 + 浅色文字，主要按钮在深色下改用天青强调。侧栏使用独立的 `Sidebar*` token 随主题变化，登录弹窗等固定深色面板继续使用 `Rail*` / `Modal*`。错误状态使用独立语义红；按钮 hover / pressed / disabled、骨架屏、占位、遮罩、Toast、Tooltip 都由主题 token 驱动。登录弹窗左半边使用固定的 `Paper*` 浅色 token，深色模式下二维码仍保持白底黑码可扫。
@@ -158,7 +158,7 @@ tickLogin()  （每 ~2s，单飞）
 - WBI：混淆表、参数过滤、URL 编码、签名、推荐两段子请求的游标与首轮 / 重试 / 换一批 / 预载场景。
 - B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
-- 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定；`font_metrics.h` 的 0.8em / 0.2em 归一化在 1× / 2× 密度下按最近像素取整并合计为 1em。墨迹外框居中依赖运行时的 ImGui 字体图集，由应用构建与字体切换流程覆盖，不在无 UI 的核心单测里重复实现。
+- 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定；`fontFaceSupportsChineseUI()` 对冬青黑体等中文字体返回真、对 Microsoft Sans Serif 等纯拉丁字体与缺失文件返回假；`font_metrics.h` 的 0.8em / 0.2em 归一化在 1× / 2× 密度下按最近像素取整并合计为 1em。墨迹外框居中依赖运行时的 ImGui 字体图集，由应用构建与字体切换流程覆盖，不在无 UI 的核心单测里重复实现。
 - 外观：`system / light / dark` 序列化往返、非法版本 / 模式回退；本地文件读写与缺失时默认跟随系统。
 - Tooltip：系统延迟换算与缺失回退、键盘焦点延迟上限；上 / 下翻转与四边钳制；悬停满延迟显示、4px 静止阈值、移动 / 切换重计时、80ms 离开宽限、键盘焦点与鼠标接管、按下取消。
 - Accessibility：语义快照的父子分组、规范 ID、AXPress / AXSetValue 排队与一次性消费、未消费动作清空，以及模态根下只发布弹窗子树。

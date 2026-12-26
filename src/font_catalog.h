@@ -34,6 +34,10 @@ struct ResolvedFont {
 // 用 FreeType 枚举字体文件里可用的 Unicode 字重。支持 TTF / OTF / TTC / OTC。
 FontFileInfo inspectFontFile(const std::string& path, size_t max_faces = 128);
 
+// 指定 face 是否覆盖界面常用的简体中文字形。只有拉丁字形的字体不能作为整包 UI 字体，
+// 否则英文 / 数字来自主字体、中文来自回退字体，笔画粗细与墨迹大小会明显不一致。
+bool fontFaceSupportsChineseUI(const std::string& path, int face_index);
+
 // 生成给界面展示的“家族 + 字重”名称；找不到指定 face 时返回 fallback。
 std::string fontFaceDisplayLabel(const FontFileInfo& info, int face_index, const std::string& fallback = {});
 

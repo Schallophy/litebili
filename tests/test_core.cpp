@@ -702,7 +702,14 @@ void testFontCatalog()
         CHECK(resolved.valid);
         CHECK(resolved.regular_face != resolved.bold_face);
         CHECK(!resolved.synthetic_bold);
+        CHECK(fontFaceSupportsChineseUI(hiragino.string(), resolved.regular_face));
     }
+
+    // 纯拉丁字体不能负责整套中文 UI：否则中文只能回退到另一套字形，粗细与墨面大小不一致。
+    CHECK(!fontFaceSupportsChineseUI("/definitely/not/a/font-file.ttf", 0));
+    const std::filesystem::path latin_only = "/System/Library/Fonts/Supplemental/Microsoft Sans Serif.ttf";
+    if (std::filesystem::exists(latin_only, ec))
+        CHECK(!fontFaceSupportsChineseUI(latin_only.string(), 0));
 }
 
 bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }

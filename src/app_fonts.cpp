@@ -168,6 +168,10 @@ void AppImpl::applyFontFamilyName(const std::string& family)
         showToast("无法使用字体：" + family, ui::color::DangerOnDark);
         return;
     }
+    if (!fontFaceSupportsChineseUI(path, resolved.regular_face)) {
+        showToast(family + " 不含中文字形，请选择含中文的字体", ui::color::Amber);
+        return;
+    }
 
     FontPreferences next;
     next.path = path;

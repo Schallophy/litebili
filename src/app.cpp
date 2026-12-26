@@ -31,6 +31,11 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
     loadBrandMark();
     loadStoredAccount();
     ensureSessionStarted(recommend_session);
+    if (fonts.custom_unsupported && font_prefs.hasCustom()) {
+        // 旧版本允许把纯拉丁字体存为 UI 字体；启动时回退默认并清掉无效偏好，避免每次都混排。
+        font_prefs = {};
+        font_save_failed = !saveFontPreferences(data_dir, font_prefs);
+    }
     if (!fonts.notice.empty())
         showToast(fonts.notice, ui::color::Amber);
 
