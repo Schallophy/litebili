@@ -163,8 +163,29 @@ def main() -> int:
     master_path = assets / "AppIcon-1024.png"
     master.save(master_path)
 
-    # 透明品牌图形：只保留白色电视轮廓与粉色切角，裁掉画布留白，供侧栏使用。
+    # 透明图层：同时用于 Icon Composer 前景与侧栏品牌图形。
     mark = draw_icon(with_background=False)
+    icon_dir = assets / "AppIcon.icon"
+    if icon_dir.exists():
+        shutil.rmtree(icon_dir)
+    (icon_dir / "Assets").mkdir(parents=True)
+    mark.save(icon_dir / "Assets" / "LiteBili.png")
+    (icon_dir / "icon.json").write_text(
+        """{
+  "fill" : { "solid" : "srgb:0.00000,0.00000,0.00000,1.00000" },
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : true, "image-name" : "LiteBili.png", "name" : "LiteBili" }
+      ]
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}
+""",
+        encoding="utf-8",
+    )
+
     bounds = mark.getbbox()
     if bounds is None:
         print("brand mark is empty", file=sys.stderr)
@@ -192,10 +213,33 @@ def main() -> int:
             ["iconutil", "-c", "icns", str(iconset), "-o", str(assets / "AppIcon.icns")],
             check=True,
         )
+
+        # macOS 26+ 使用 Icon Composer 资源；传统 AppIcon.icns 继续供旧系统回退。
+        compiled_dir = temp_dir / "compiled"
+        compiled_dir.mkdir()
+        subprocess.run(
+            [
+                "xcrun", "actool", str(icon_dir),
+                "--compile", str(compiled_dir),
+                "--app-icon", "AppIcon",
+                "--enable-on-demand-resources", "NO",
+                "--enable-icon-stack-fallback-generation", "disabled",
+                "--development-region", "en",
+                "--target-device", "mac",
+                "--platform", "macosx",
+                "--minimum-deployment-target", "13.0",
+                "--output-partial-info-plist", str(compiled_dir / "partial.plist"),
+                "--warnings", "--errors",
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        shutil.copyfile(compiled_dir / "Assets.car", assets / "Assets.car")
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
-    print(f"wrote {master_path.relative_to(root)}, assets/BrandMark.png and assets/AppIcon.icns")
+    print(f"wrote {master_path.relative_to(root)}, assets/BrandMark.png, assets/AppIcon.icns, "
+          "assets/AppIcon.icon and assets/Assets.car")
     return 0
 
 

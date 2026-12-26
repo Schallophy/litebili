@@ -128,6 +128,12 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/AppIcon.icns)
     target_sources(litebili PRIVATE assets/AppIcon.icns)
 endif()
 
+# macOS 26+ 的 Icon Composer 资源；旧系统继续使用 AppIcon.icns。
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/Assets.car)
+    set_source_files_properties(assets/Assets.car PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+    target_sources(litebili PRIVATE assets/Assets.car)
+endif()
+
 # 侧栏透明品牌图形随应用包分发。
 set_source_files_properties(assets/BrandMark.png PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 target_sources(litebili PRIVATE assets/BrandMark.png)

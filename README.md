@@ -100,7 +100,7 @@ src/
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
   main.mm                  原生 AppKit + Metal 窗口、输入与渲染循环
-assets/                    AppIcon、透明 BrandMark、Lucide 图标字体与许可证（图标由脚本生成）
+assets/                    AppIcon.icon / Assets.car / AppIcon.icns、透明 BrandMark、Lucide 图标字体与许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
   test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好存储、字体枚举、Tooltip 定位与时序
@@ -113,8 +113,10 @@ third_party/               随仓库的第三方源码与许可证
 应用图标与侧栏透明品牌图形由脚本一起生成，修改参数后重新生成：
 
 ```sh
-python3 scripts/generate_icon.py   # 生成 AppIcon.icns、AppIcon-1024.png、BrandMark.png；需要 Pillow 与 macOS iconutil
+python3 scripts/generate_icon.py
 ```
+
+脚本需要 Pillow 和 Xcode：用 `iconutil` 生成兼容旧系统的 `AppIcon.icns`，用 `actool` 把 `assets/AppIcon.icon` 编译为 macOS 26+ 使用的 `Assets.car`（`CFBundleIconName = AppIcon`），同时输出 `AppIcon-1024.png`、透明 `BrandMark.png` 与侧栏透明图层。新格式由系统提供 squircle 外形与玻璃边缘，不再出现旧式 `.icns` 被套灰色底板的问题。
 
 ## 数据与隐私
 
