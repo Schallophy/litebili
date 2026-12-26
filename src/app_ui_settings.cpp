@@ -72,8 +72,9 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const float center_y = row_y + kSettingsRowHeight * 0.5f;
         const ImVec2 badge0(p0.x + row_pad_x, center_y - kSettingsIconSize * 0.5f);
         const ImVec2 badge_center(badge0.x + kSettingsIconSize * 0.5f, center_y);
-        dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize), ui::color::Line, ui::radius::xl);
-        ui::icon(dl, fonts, ui::Icon::Appearance, badge_center, 20.0f, ui::color::Ink);
+        dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize), ui::color::AccentSoft,
+                          ui::radius::xl);
+        ui::icon(dl, fonts, ui::Icon::Appearance, badge_center, 20.0f, ui::color::AccentOnSoft);
 
         struct AppearanceOption {
             const char* label;
@@ -122,14 +123,14 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const char* button_id = "##settings_login";
 
         if (profile.valid()) {
-            drawAvatar(dl, badge_center, kSettingsIconSize * 0.5f, ui::color::Cyan);
+            drawAvatar(dl, badge_center, kSettingsIconSize * 0.5f, ui::color::Accent);
             title = profile.uname.empty() ? "已登录" : profile.uname;
             if (account_offline) {
                 detail = "离线 · 上次登录";
                 dot_color = ui::color::Amber;
             } else if (validating_account) {
                 detail = "正在验证…";
-                dot_color = ui::color::Cyan;
+                dot_color = ui::color::Accent;
             } else {
                 detail = "已登录";
                 dot_color = ui::color::Green;
@@ -145,8 +146,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             button_id = "##settings_logout";
         } else {
             dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize),
-                              ui::color::CyanSoft, ui::radius::xl);
-            ui::icon(dl, fonts, ui::Icon::User, badge_center, 20.0f, ui::color::CyanDeep);
+                              ui::color::AccentSoft, ui::radius::xl);
+            ui::icon(dl, fonts, ui::Icon::User, badge_center, 20.0f, ui::color::AccentOnSoft);
 
             title = "未登录";
             detail = "登录后同步关注与推荐";
@@ -190,8 +191,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const ImVec2 badge0(p0.x + row_pad_x, center_y - kSettingsIconSize * 0.5f);
         const ImVec2 badge_center(badge0.x + kSettingsIconSize * 0.5f, center_y);
         dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize),
-                          ui::color::PinkSoft, ui::radius::xl);
-        ui::icon(dl, fonts, ui::Icon::Type, badge_center, 20.0f, ui::color::PinkDeep);
+                          ui::color::AccentSoft, ui::radius::xl);
+        ui::icon(dl, fonts, ui::Icon::Type, badge_center, 20.0f, ui::color::AccentOnSoft);
 
         if (!installed_font_families_loaded) {
             installed_font_families = platform::installedFontFamilies();

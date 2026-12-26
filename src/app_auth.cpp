@@ -57,7 +57,7 @@ void AppImpl::logout()
     closeLogin();
     resetSession(recommend_session, active_kind == FeedKind::Recommend);
     if (had_profile)
-        showToast("已退出登录", ui::color::Cyan);
+        showToast("已退出登录", ui::color::Accent);
 }
 
 void AppImpl::openLogin()

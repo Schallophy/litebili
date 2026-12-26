@@ -52,8 +52,8 @@ Fonts loadFonts(const FontPreferences& preferences);
 // 应用与无头运行器共用的 ImGui 样式基线。
 void configureImGuiStyle();
 
-// 调色板：中性石墨深色 + 雾白 / 石墨画布 + 天青 / 桃粉两枚强调色。
-// 深色表面只用中性灰阶；天青负责导航与进度，桃粉负责账号与主操作，语义色只用于状态。
+// 调色板：中性石墨表面 + 唯一主题强调色 Accent（及其 hover / pressed / soft 派生）。
+// 深色表面只用中性灰阶；所有选中、焦点、主操作、进度和强调都由 Accent 承担，语义色只用于状态。
 // 颜色 token 会随浅色 / 深色主题更新，页面只引用 token，不自行判断主题。
 enum class Theme {
     Light,
@@ -91,19 +91,19 @@ inline ImU32 Line = IM_COL32(228, 228, 233, 255);
 inline ImU32 LineStrong = IM_COL32(209, 209, 217, 255);
 inline ImU32 Placeholder = IM_COL32(218, 218, 225, 255);
 
-inline ImU32 Cyan = IM_COL32(14, 165, 233, 255);
-inline ImU32 CyanDeep = IM_COL32(3, 105, 161, 255);
-inline ImU32 CyanSoft = IM_COL32(224, 243, 253, 255);
-inline ImU32 Pink = IM_COL32(255, 122, 158, 255);
-inline ImU32 PinkDeep = IM_COL32(232, 83, 127, 255);
-inline ImU32 PinkHover = IM_COL32(255, 148, 180, 255);
-inline ImU32 PinkSoft = IM_COL32(255, 232, 239, 255);
+// 唯一强调色：导航选中、分段选中、主操作按钮、输入焦点、accent cap、菜单高亮、进度与提示点。
+inline ImU32 Accent = IM_COL32(14, 165, 233, 255);
+inline ImU32 AccentHover = IM_COL32(56, 189, 248, 255);
+inline ImU32 AccentPressed = IM_COL32(2, 132, 199, 255);
+inline ImU32 AccentSoft = IM_COL32(224, 243, 253, 255);
+inline ImU32 AccentOnSoft = IM_COL32(3, 105, 161, 255);
+inline ImU32 OnAccent = IM_COL32(18, 18, 21, 255);
+// 语义状态色：只表达成功 / 警告 / 错误，不作为装饰强调色。
 inline ImU32 Green = IM_COL32(18, 184, 134, 255);
 inline ImU32 Amber = IM_COL32(245, 165, 36, 255);
 inline ImU32 Danger = IM_COL32(217, 45, 32, 255);
 inline ImU32 DangerOnDark = IM_COL32(248, 113, 113, 255);
 inline ImU32 DangerSoft = IM_COL32(254, 236, 235, 255);
-inline ImU32 OnAccent = IM_COL32(18, 18, 21, 255);
 
 inline ImU32 ModalPanel = IM_COL32(27, 27, 30, 255);
 inline ImU32 ModalPanelAlt = IM_COL32(39, 39, 43, 255);
@@ -115,11 +115,7 @@ inline ImU32 GhostLightFg = IM_COL32(24, 24, 27, 255);
 inline ImU32 GhostLightHover = IM_COL32(238, 238, 242, 255);
 inline ImU32 GhostLightPressed = IM_COL32(224, 224, 230, 255);
 inline ImU32 GhostLightDisabled = IM_COL32(142, 142, 153, 140);
-inline ImU32 PrimaryBg = IM_COL32(24, 24, 27, 255);
-inline ImU32 PrimaryHover = IM_COL32(42, 42, 47, 255);
-inline ImU32 PrimaryPressed = IM_COL32(13, 13, 15, 255);
 inline ImU32 PrimaryDisabledBg = IM_COL32(93, 93, 102, 255);
-inline ImU32 PrimaryFg = IM_COL32(250, 250, 250, 255);
 inline ImU32 PrimaryDisabledFg = IM_COL32(250, 250, 250, 199);
 
 inline ImU32 SkeletonCoverA = IM_COL32(222, 224, 229, 255);
@@ -128,7 +124,7 @@ inline ImU32 SkeletonBarA = IM_COL32(216, 218, 224, 255);
 inline ImU32 SkeletonBarB = IM_COL32(228, 230, 235, 255);
 inline ImU32 SkeletonHighlight = IM_COL32(255, 255, 255, 66);
 
-// 浮层菜单：比所在面板略抬升；高亮只做中性提亮，不把整行染成强调色。
+// 浮层菜单：比所在面板略抬升；行高亮统一使用 Accent / OnAccent。
 inline ImU32 PopupSurface = IM_COL32(255, 255, 255, 255);
 inline ImU32 PopupBorder = IM_COL32(216, 216, 224, 255);
 inline ImU32 PopupScrollbar = IM_COL32(140, 140, 150, 255);
@@ -341,7 +337,7 @@ struct TooltipSpec {
 enum class ButtonStyle {
     GhostLight, // 浅色背景上的次级按钮
     Primary,    // 深墨底、浅色字：主操作
-    Accent,     // 粉底、深色字：侧栏登录
+    Accent,     // 主题强调色底、OnAccent 字：主操作与账号操作
     OutlineDark,// 深色面板上的描边按钮
     GhostDark,  // 深色面板上的图标 / 文字按钮
 };

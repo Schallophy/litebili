@@ -86,7 +86,7 @@ ButtonState navItem(const Fonts& fonts, ImVec2 pos, ImVec2 size, const NavItemSp
     const float mid_y = pos.y + size.y * 0.5f;
     ImU32 background = color::Clear;
     if (spec.selected)
-        background = state.active ? mixColor(color::Cyan, color::OnAccent, 0.12f) : color::Cyan;
+        background = state.active ? mixColor(color::Accent, color::OnAccent, 0.12f) : color::Accent;
     else if (state.hovered)
         background = state.active ? color::SidebarHover : color::SidebarCard;
     if (background != color::Clear)
@@ -136,11 +136,11 @@ SegmentedResult segmentedControl(const Fonts& fonts, ImVec2 right_center, const 
                         options[i].selected);
         const ButtonState state = hitButton(options[i].id.c_str(), seg0, seg1 - seg0, true);
         if (options[i].selected)
-            draw_list->AddRectFilled(seg0, seg1, color::Ink, kSegmentItemRadius);
+            draw_list->AddRectFilled(seg0, seg1, color::Accent, kSegmentItemRadius);
         else if (state.hovered)
             draw_list->AddRectFilled(seg0, seg1, withAlpha(color::Ink, 0.08f), kSegmentItemRadius);
         textCenter(draw_list, fonts, type::ButtonSmall, ImVec2((seg0.x + seg1.x) * 0.5f, right_center.y),
-                   options[i].selected ? color::Surface : color::Muted, options[i].label);
+                   options[i].selected ? color::OnAccent : color::Muted, options[i].label);
         if (state.pressed)
             result.clicked = static_cast<int>(i);
         segment_x += widths[i] + kSegmentGap;
@@ -160,7 +160,7 @@ TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size
         return result;
 
     const bool focused = spec.focused;
-    const ImU32 border = focused ? color::Cyan : (hovering ? color::LineStrong : color::Line);
+    const ImU32 border = focused ? color::Accent : (hovering ? color::LineStrong : color::Line);
     draw_list->AddRectFilled(pos, field_max, color::SurfaceAlt, radius::field);
     draw_list->AddRect(pos, field_max, border, radius::field, 0, focused ? stroke::focus : stroke::hairline);
 
@@ -175,7 +175,7 @@ TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(color::Ink));
     ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImGui::ColorConvertU32ToFloat4(color::Subtle));
-    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImGui::ColorConvertU32ToFloat4(withAlpha(color::Cyan, 0.30f)));
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImGui::ColorConvertU32ToFloat4(withAlpha(color::Accent, 0.30f)));
     result.submitted = ImGui::InputTextWithHint(id, spec.hint ? spec.hint : "", buffer, buffer_size, flags);
     ImGui::PopStyleColor(7);
     ImGui::PopStyleVar(2);
@@ -186,7 +186,7 @@ TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size
     result.activated = ImGui::IsItemActivated();
     result.changed = std::strcmp(before.c_str(), buffer) != 0;
     if (result.active || result.activated)
-        draw_list->AddRect(pos, field_max, color::Cyan, radius::field, 0, stroke::focus);
+        draw_list->AddRect(pos, field_max, color::Accent, radius::field, 0, stroke::focus);
     a11y::addTextField(id, spec.a11y_label, buffer, {pos.x, pos.y, spec.width, spec.height}, true,
                        spec.focused || result.active || result.activated, spec.a11y_help);
     return result;
@@ -227,7 +227,7 @@ ComboBoxFieldResult comboBoxField(const Fonts& fonts, const char* id, char* buff
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(color::Ink));
     ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImGui::ColorConvertU32ToFloat4(color::Subtle));
-    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImGui::ColorConvertU32ToFloat4(withAlpha(color::Cyan, 0.30f)));
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImGui::ColorConvertU32ToFloat4(withAlpha(color::Accent, 0.30f)));
     result.submitted = ImGui::InputTextWithHint(id, spec.hint ? spec.hint : "", buffer, buffer_size, flags);
     ImGui::PopStyleColor(7);
     ImGui::PopStyleVar(2);
@@ -284,7 +284,7 @@ ComboBoxFieldResult comboBoxField(const Fonts& fonts, const char* id, char* buff
     result.trigger_clicked = cap_clicked;
     const bool cap_pressed = cap_hovered && ImGui::IsMouseDown(ImGuiMouseButton_Left);
     draw_list->AddRectFilled(cap_min, cap_max,
-                             cap_pressed ? mixColor(color::Cyan, color::OnAccent, 0.12f) : color::Cyan,
+                             cap_pressed ? mixColor(color::Accent, color::OnAccent, 0.12f) : color::Accent,
                              cap_radius);
     icon(draw_list, fonts, Icon::ChevronDown, ImVec2((cap_min.x + cap_max.x) * 0.5f, mid_y), kComboChevron,
          color::OnAccent);
@@ -294,7 +294,7 @@ ComboBoxFieldResult comboBoxField(const Fonts& fonts, const char* id, char* buff
     if (focused_now) {
         const float half = kComboFocusRing * 0.5f;
         draw_list->AddRect(ImVec2(pos.x - half, pos.y - half), ImVec2(field_max.x + half, field_max.y + half),
-                           withAlpha(color::Cyan, 0.9f), kComboRadius + half, 0, kComboFocusRing);
+                           withAlpha(color::Accent, 0.9f), kComboRadius + half, 0, kComboFocusRing);
     }
     a11y::addTextField(id, spec.a11y_label, buffer, {pos.x, pos.y, spec.width, spec.height}, true, focused_now,
                        spec.a11y_help);
@@ -403,7 +403,7 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
         const bool highlighted = index == state.highlighted;
         const float row_center_y = option_min.y + (option_max.y - option_min.y) * 0.5f;
         if (highlighted)
-            draw_list->AddRectFilled(option_min, option_max, color::Cyan, kPopupRowRadius);
+            draw_list->AddRectFilled(option_min, option_max, color::Accent, kPopupRowRadius);
 
         const ImU32 foreground = !item.enabled ? color::Subtle : (highlighted ? color::OnAccent : color::Ink);
         if (item.current) {

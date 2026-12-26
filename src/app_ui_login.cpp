@@ -122,7 +122,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     if (!drawn_qr && (!dimmed || !has_qr)) {
         // 生成中 / 生成失败 / 二维码编码失败：白卡内显示状态图标
         if (qr_state == QrUiState::Generating || qr_state == QrUiState::Idle) {
-            ui::spinner(fonts, dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Cyan, static_cast<float>(now));
+            ui::spinner(fonts, dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Accent, static_cast<float>(now));
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::PaperMuted,
                            "正在生成二维码");
             ui::a11y::addStaticText("login_qr_status", "正在生成二维码", {qr_center_x - 90.0f, qr_center_y + 18.0f, 180.0f, 24.0f});
@@ -158,13 +158,13 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     switch (qr_state) {
     case QrUiState::Idle:
     case QrUiState::Generating:
-        copy = {"准备中", "正在连接 B 站登录服务", ui::color::Cyan};
+        copy = {"准备中", "正在连接 B 站登录服务", ui::color::Accent};
         break;
     case QrUiState::Waiting:
-        copy = {"等待扫码", "打开哔哩哔哩 App 扫一扫", ui::color::Cyan};
+        copy = {"等待扫码", "打开哔哩哔哩 App 扫一扫", ui::color::Accent};
         break;
     case QrUiState::Scanned:
-        copy = {"请在手机上确认", "已扫码，确认后会自动登录", ui::color::Pink};
+        copy = {"请在手机上确认", "已扫码，确认后会自动登录", ui::color::Accent};
         break;
     case QrUiState::Expired:
         copy = {"二维码已过期", "点击刷新二维码后重新扫码", ui::color::PaperDanger};
@@ -213,9 +213,9 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     for (int i = 0; i < 3; ++i) {
         const float y = steps_y + static_cast<float>(i) * 48.0f;
         const ImVec2 circle_center(right_x + 12.0f, y + 13.0f);
-        dl->AddCircleFilled(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.22f) : ui::color::ModalPanelAlt, 28);
-        dl->AddCircle(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.7f) : ui::color::OverlayStepIdleBorder, 28, ui::stroke::hairline);
-        ui::textCenter(dl, fonts, ui::type::BadgeStrong, circle_center, i == 0 ? ui::color::Cyan : ui::color::ModalMuted,
+        dl->AddCircleFilled(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Accent, 0.22f) : ui::color::ModalPanelAlt, 28);
+        dl->AddCircle(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Accent, 0.7f) : ui::color::OverlayStepIdleBorder, 28, ui::stroke::hairline);
+        ui::textCenter(dl, fonts, ui::type::BadgeStrong, circle_center, i == 0 ? ui::color::Accent : ui::color::ModalMuted,
                        std::to_string(i + 1));
         ui::textMid(dl, fonts, ui::type::Body, right_x + 36.0f, circle_center.y, ui::color::RailText, steps[i]);
     }

@@ -209,7 +209,7 @@ void AppImpl::handleFeedResult(FeedFetchResult& result)
                 return;
             }
         }
-        showToast("这次没有新视频，稍后再试", ui::color::Pink);
+        showToast("这次没有新视频，稍后再试", ui::color::Accent);
         return;
     }
 
@@ -241,7 +241,7 @@ void AppImpl::handleControlCommands()
 
         options.show_placeholders = desired;
         showToast(desired ? "占位图模式：开" : "占位图模式：关",
-                  desired ? ui::color::Amber : ui::color::Cyan);
+                  desired ? ui::color::Amber : ui::color::Accent);
     }
 }
 

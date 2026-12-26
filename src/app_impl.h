@@ -279,7 +279,7 @@ struct AppImpl {
 
     // Toast
     std::string toast_message;
-    ImU32 toast_accent = ui::color::Cyan;
+    ImU32 toast_accent = ui::color::Accent;
     double toast_expires_at = 0.0;
 
     // 运行中本地控制通道（最后声明，析构时先停线程并移除套接字）。

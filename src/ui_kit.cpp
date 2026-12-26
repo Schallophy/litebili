@@ -900,24 +900,19 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
         icon_fg = fg;
         break;
     case ButtonStyle::Primary:
-        fg = color::PrimaryFg;
-        if (spec.busy) {
-            bg = color::PrimaryBg;
-        } else if (!spec.enabled) {
+    case ButtonStyle::Accent:
+        // Primary 与 Accent 都使用唯一主题强调色；保留两个名字只表达语义，不再产生第二套配色。
+        fg = color::OnAccent;
+        if (!spec.enabled) {
             bg = color::PrimaryDisabledBg;
             fg = color::PrimaryDisabledFg;
         } else if (hit.active) {
-            bg = color::PrimaryPressed;
+            bg = color::AccentPressed;
         } else if (hit.hovered) {
-            bg = color::PrimaryHover;
+            bg = color::AccentHover;
         } else {
-            bg = color::PrimaryBg;
+            bg = color::Accent;
         }
-        icon_fg = fg;
-        break;
-    case ButtonStyle::Accent:
-        bg = hit.active ? color::PinkDeep : (hit.hovered ? color::PinkHover : color::Pink);
-        fg = color::OnAccent;
         icon_fg = fg;
         break;
     case ButtonStyle::OutlineDark:

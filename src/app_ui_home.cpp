@@ -137,22 +137,22 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
     if (feed.empty()) {
         if (feed.pending() == FetchPurpose::InitialRound || feed.queuedAction() != QueuedAction::None) {
             status = "正在加载…";
-            dot_color = ui::color::Cyan;
+            dot_color = ui::color::Accent;
             pulse = true;
         } else {
             status = "准备加载";
         }
     } else if (feed.queuedAction() == QueuedAction::Refresh || feed.pending() == FetchPurpose::AppendNewBatch) {
         status = "正在换一批…";
-        dot_color = ui::color::Cyan;
+        dot_color = ui::color::Accent;
         pulse = true;
     } else if (feed.queuedAction() == QueuedAction::Next || feed.pending() == FetchPurpose::AppendNextBatch) {
         status = "正在加载下一批…";
-        dot_color = ui::color::Cyan;
+        dot_color = ui::color::Accent;
         pulse = true;
     } else if (feed.pending() == FetchPurpose::PrefetchNextRound) {
         status = "正在预载下一轮…";
-        dot_color = ui::color::Cyan;
+        dot_color = ui::color::Accent;
         pulse = true;
     } else if (feed.nextRoundReady()) {
         status = "下一轮已预载";
@@ -302,7 +302,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     if (state.pressed) {
         if (platform::openUrl(watchUrl(video))) {
             const std::string short_title = ui::ellipsize(fonts, ui::type::BodySmall, video.title, 260.0f);
-            showToast("已在浏览器打开：" + short_title, ui::color::Cyan);
+            showToast("已在浏览器打开：" + short_title, ui::color::Accent);
         } else {
             showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::DangerOnDark);
         }

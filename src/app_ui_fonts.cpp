@@ -210,8 +210,8 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
             const ui::ButtonState row = ui::hitButton(row_id.c_str(), row_pos, row_size, true);
             const bool selected = pending_font_family_index == static_cast<int>(i);
             if (selected) {
-                dl->AddRectFilled(row_pos, row_pos + row_size, ui::withAlpha(ui::color::Cyan, 0.16f), 11.0f);
-                dl->AddRect(row_pos, row_pos + row_size, ui::withAlpha(ui::color::Cyan, 0.62f), 11.0f, 0, 1.0f);
+                dl->AddRectFilled(row_pos, row_pos + row_size, ui::withAlpha(ui::color::Accent, 0.16f), 11.0f);
+                dl->AddRect(row_pos, row_pos + row_size, ui::withAlpha(ui::color::Accent, 0.62f), 11.0f, 0, 1.0f);
             } else if (row.hovered) {
                 dl->AddRectFilled(row_pos, row_pos + row_size, ui::color::OverlayHover, 11.0f);
             }
@@ -223,7 +223,7 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
             const float weights_w = weights.empty() ? 0.0f : ui::measureWidth(fonts, ui::type::Meta, weights);
             if (!weights.empty()) {
                 ui::textMid(dl, fonts, ui::type::Meta, row_w + row_pos.x - 16.0f - weights_w, cy,
-                            selected ? ui::color::Cyan : ui::color::ModalMuted,
+                            selected ? ui::color::Accent : ui::color::ModalMuted,
                             ui::ellipsize(fonts, ui::type::Meta, weights, row_w * 0.48f));
             }
             const float family_x = row_pos.x + 18.0f;
@@ -243,7 +243,7 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
             const float thumb_y = view_min.y + (pending_font_scroll / max_scroll) * (view_h - thumb_h);
             dl->AddRectFilled(ImVec2(track_x, view_min.y), ImVec2(track_x + 4.0f, view_max.y), ui::color::OverlayScrollbarTrack, 2.0f);
             dl->AddRectFilled(ImVec2(track_x, thumb_y), ImVec2(track_x + 4.0f, thumb_y + thumb_h),
-                              ui::withAlpha(ui::color::Cyan, 0.68f), 2.0f);
+                              ui::withAlpha(ui::color::Accent, 0.68f), 2.0f);
         }
     }
 
