@@ -348,16 +348,23 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
     // 菜单悬停本身不改变高亮；指针在列表上时接管滚轮，高亮跟随鼠标所在行。
     result.pointer_inside = ImGui::IsMouseHoveringRect(drop_min, drop_max);
 
-    if (total > visible && result.pointer_inside) {
-        ImGuiIO& io = ImGui::GetIO();
-        if (io.MouseWheel != 0.0f) {
-            state.wheel -= io.MouseWheel;
-            const int steps = static_cast<int>(state.wheel);
-            if (steps != 0) {
-                state.first = std::clamp(state.first + steps, 0, max_first);
-                state.wheel -= static_cast<float>(steps);
-                state.highlighted = std::clamp(state.highlighted, state.first, state.first + visible - 1);
-            }
+    ImGuiIO& io = ImGui::GetIO();
+    if (total > visible && result.pointer_inside && io.MouseWheel != 0.0f) {
+        state.wheel -= io.MouseWheel;
+        const int steps = static_cast<int>(state.wheel);
+        if (steps != 0) {
+            // 列表先滚动；随后统一按滚动后的几何重新计算指针所在行，避免旧行号的 hover 残留在上方。
+            state.first = std::clamp(state.first + steps, 0, max_first);
+            state.wheel -= static_cast<float>(steps);
+        }
+    }
+    if (total > 0 && result.pointer_inside) {
+        const float rows_top = drop_min.y + kPopupPadding;
+        const float rows_bottom = rows_top + static_cast<float>(visible) * kPopupRowHeight;
+        const float mouse_y = io.MousePos.y;
+        if (mouse_y >= rows_top && mouse_y < rows_bottom) {
+            const int row = std::clamp(static_cast<int>((mouse_y - rows_top) / kPopupRowHeight), 0, visible - 1);
+            state.highlighted = state.first + row;
         }
     }
 
@@ -393,8 +400,6 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
                         {option_min.x, option_min.y, option_max.x - option_min.x, option_max.y - option_min.y},
                         item.enabled, index == state.highlighted);
         const ButtonState hit = hitButton(item.id.c_str(), option_min, option_max - option_min, item.enabled);
-        if (hit.hovered)
-            state.highlighted = index;
         const bool highlighted = index == state.highlighted;
         const float row_center_y = option_min.y + (option_max.y - option_min.y) * 0.5f;
         if (highlighted)
