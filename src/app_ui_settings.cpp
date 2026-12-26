@@ -198,9 +198,9 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             installed_font_families_loaded = true;
         }
 
-        // macbetter Combo Box macOS 规格：28pt 字段、右侧 accent cap、非空时显示清除按钮。
-        constexpr float kInputWidth = 240.0f;
-        constexpr float kInputHeight = 28.0f;
+        // macbetter Combo Box 按 LiteBili 的 40pt 控件尺度等比放大（40/28），与行内按钮保持同一视觉重量。
+        constexpr float kInputWidth = 320.0f;
+        constexpr float kInputHeight = 40.0f;
         const ImVec2 input_min(row_right - kInputWidth, center_y - kInputHeight * 0.5f);
         const ImVec2 input_max(input_min.x + kInputWidth, input_min.y + kInputHeight);
         bool reset_popup_navigation = false;
@@ -318,7 +318,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             popup_spec.max_visible = 12;
             popup_spec.empty_text = "没有匹配的字体";
             popup_spec.empty_a11y_id = "font_no_matches";
-            popup = ui::popupList(fonts, ImVec2(input_min.x, input_max.y + 4.0f), kInputWidth, popup_items,
+            popup = ui::popupList(fonts, ImVec2(input_min.x, input_max.y + ui::space::sm), kInputWidth, popup_items,
                                   font_popup_state, popup_spec);
         }
 

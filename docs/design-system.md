@@ -42,12 +42,12 @@
 
 ### `ui::comboBoxField`
 
-macOS Combo Box 输入区，结构、比例、焦点和按钮位置遵照 [macbetter Combo Box](https://macbetter.dev/docs/components/combo-box) 的 macOS 规格，颜色映射到本项目 token：
+macOS Combo Box 输入区，结构、比例、焦点和按钮位置遵照 [macbetter Combo Box](https://macbetter.dev/docs/components/combo-box) 的 macOS 规格，颜色映射到本项目 token。macbetter 基准为 28pt 控件，LiteBili 的按钮与分段控件统一为 40pt，因此把全部线性规格等比放大 `40/28 ≈ 1.4286`：
 
-- 28pt 字段、6pt 圆角、`SurfaceAlt` 填充、`LineStrong` 细边、8pt 左内边距、13px 常规输入字；
-- 右侧内嵌 3pt 的 22pt 主题色 accent cap（`Cyan` 底、`OnAccent` 11pt Lucide `chevron-down`），按下时稍微压暗；
-- 有值或文本时在 cap 左侧显示 16pt 实心圆清除按钮，圆内小叉使用字段底色；点击 trigger / clear 可分别展开列表与清空查询；
-- 编辑时显示 3pt、90% `Cyan` 的焦点 halo；trigger 与 clear 各自登记 Accessibility 按钮，输入框登记为 `AXTextField`。
+- 40pt 字段、约 8.6pt 圆角、`SurfaceAlt` 填充、`LineStrong` 细边、约 11.4pt 左内边距、`type::Control` 18.5px 常规输入字；
+- 右侧内嵌约 4.3pt 的 31.4pt 主题色 accent cap（`Cyan` 底、`OnAccent` 约 15.7pt Lucide `chevron-down`），按下时稍微压暗；
+- 有值或文本时在 cap 左侧显示约 22.9pt 实心圆清除按钮，圆内小叉使用字段底色；点击 trigger / clear 可分别展开列表与清空查询；
+- 编辑时显示约 4.3pt、90% `Cyan` 的焦点 halo；trigger 与 clear 各自登记 Accessibility 按钮，输入框登记为 `AXTextField`。
 
 页面只传 `ComboBoxFieldSpec`、缓冲区和坐标；不再自行拼输入框样式或画箭头。
 
@@ -55,10 +55,10 @@ macOS Combo Box 输入区，结构、比例、焦点和按钮位置遵照 [macbe
 
 macbetter macOS Menu 风格的下拉列表。调用方提供过滤后的 `PopupListItem{ id, label, current, enabled, match_offset, match_length }` 与 `PopupListState`（页面持有，会话结束重置）。组件负责：
 
-- `PopupSurface / PopupBorder`、`Elevation::Popup`、12pt 圆角、5pt 内边距；深色顶部带一条玻璃高光，列表与字段之间 `sideOffset=4`；
-- 24pt 紧凑行高、6pt 行圆角；当前选中 / 悬停 / 键盘高亮使用**整行实心 `Cyan`** + `OnAccent` 文字与对勾；普通行 `Ink`，禁用 `Subtle`；
-- 带可勾选列时所有行左侧预留 22pt lead；当前项在行首 8pt 处显示 11pt Lucide 对勾，未选中不显示；查询命中的字节区间使用 `Strong` 字重加重；
-- `↑/↓` 循环、高亮自动滚入可见区域、滚轮 / 触控板累计按行滚动；overlay 细滚动条只在指针进入菜单时出现；空结果使用 13px `Muted` 左对齐文案；
+- `PopupSurface / PopupBorder`、`Elevation::Popup`、约 17.1pt 圆角、约 7.1pt 内边距；深色顶部带一条玻璃高光，列表与字段之间间距约 5.7pt（`sideOffset 4 × 40/28`）；
+- 约 34.3pt 行高（macbetter 24pt × 40/28）、约 8.6pt 行圆角；当前选中 / 悬停 / 键盘高亮使用**整行实心 `Cyan`** + `OnAccent` 文字与对勾；普通行 `Ink`，禁用 `Subtle`；
+- 带可勾选列时所有行左侧预留约 31.4pt lead；当前项在行首约 11.4pt 处显示约 15.7pt Lucide 对勾，未选中不显示；查询命中的字节区间使用 `Strong` 字重加重；
+- `↑/↓` 循环、高亮自动滚入可见区域、滚轮 / 触控板累计按行滚动；最多 12 行并按视口剩余高度自动收敛；overlay 细滚动条只在指针进入菜单时出现；空结果使用 18.5px `Muted` 左对齐文案；
 - 候选项自动登记 Accessibility 按钮并消费 `AXPress` / 鼠标点击。
 
 ### `ui::badge`

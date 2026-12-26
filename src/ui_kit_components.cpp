@@ -19,29 +19,32 @@ constexpr float kSegmentTextPadding = 16.0f;
 constexpr float kSegmentRadius = 12.0f;
 constexpr float kSegmentItemRadius = 9.0f;
 
-// macbetter Combo Box / Menu (macOS metrics)：28pt 控件、6pt 圆角、5pt 菜单内边距、24pt 行高。
-constexpr float kComboRadius = 6.0f;
-constexpr float kComboPadding = 8.0f;
-constexpr float kComboCapInset = 3.0f;
-constexpr float kComboChevron = 11.0f;
-constexpr float kComboClearGap = 6.0f;
-constexpr float kComboClearSize = 16.0f;
-constexpr float kComboClearTextSpace = 28.0f;
-constexpr float kComboFocusRing = 3.0f;
-constexpr float kComboClearDotRadius = 7.0f;
-constexpr float kComboClearCrossRadius = 2.4f;
-constexpr float kComboClearCrossStroke = 1.5f;
+// macbetter Combo Box / Menu 的 macOS 基准是 28pt 控件。LiteBili 的字段与按钮统一为 40pt，
+// 因此把 macbetter 的全部线性规格等比放大 40/28：形状、密度和层次不变，只适配本项目的控件尺度。
+constexpr float kMacScale = 40.0f / 28.0f;
+constexpr float kComboRadius = 6.0f * kMacScale;
+constexpr float kComboPadding = 8.0f * kMacScale;
+constexpr float kComboCapInset = 3.0f * kMacScale;
+constexpr float kComboChevron = 11.0f * kMacScale;
+constexpr float kComboClearGap = 6.0f * kMacScale;
+constexpr float kComboClearSize = 16.0f * kMacScale;
+constexpr float kComboClearTextSpace = 28.0f * kMacScale;
+constexpr float kComboFocusRing = 3.0f * kMacScale;
+constexpr float kComboClearDotRadius = 7.0f * kMacScale;
+constexpr float kComboClearCrossRadius = 2.4f * kMacScale;
+constexpr float kComboClearCrossStroke = 1.5f * kMacScale;
 
-constexpr float kPopupRowHeight = 24.0f;
-constexpr float kPopupPadding = 5.0f;
-constexpr float kPopupEmptyHeight = 24.0f;
-constexpr float kPopupRadius = 12.0f;
-constexpr float kPopupRowRadius = 6.0f;
-constexpr float kPopupRowLead = 22.0f;
-constexpr float kPopupRowPaddingRight = 9.0f;
-constexpr float kPopupCheckInset = 8.0f;
-constexpr float kPopupCheckSize = 11.0f;
-constexpr float kPopupScrollbarWidth = 3.0f;
+constexpr float kPopupRowHeight = 24.0f * kMacScale;
+constexpr float kPopupPadding = 5.0f * kMacScale;
+constexpr float kPopupEmptyHeight = 24.0f * kMacScale;
+constexpr float kPopupRadius = 12.0f * kMacScale;
+constexpr float kPopupRowRadius = 6.0f * kMacScale;
+constexpr float kPopupRowLead = 22.0f * kMacScale;
+constexpr float kPopupRowPaddingRight = 9.0f * kMacScale;
+constexpr float kPopupCheckInset = 8.0f * kMacScale;
+constexpr float kPopupCheckSize = 11.0f * kMacScale;
+constexpr float kPopupScrollbarWidth = 3.0f * kMacScale;
+constexpr float kPopupBottomMargin = 8.0f;
 
 constexpr float kToastPaddingX = 52.0f;
 constexpr float kToastHeight = 42.0f;
@@ -215,7 +218,8 @@ ComboBoxFieldResult comboBoxField(const Fonts& fonts, const char* id, char* buff
     ImGui::SetCursorScreenPos(ImVec2(pos.x + kComboPadding, pos.y));
     ImGui::SetNextItemWidth(text_width);
     ImGui::PushFont(fonts.regular, type::Control.size);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, (spec.height - type::Control.size) * 0.5f));
+    const float control_font_px = std::round(type::Control.size);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, (spec.height - control_font_px) * 0.5f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0, 0, 0, 0));
@@ -306,7 +310,14 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
         return result;
 
     const int total = static_cast<int>(items.size());
-    const int visible = std::min(std::max(spec.max_visible, 1), total);
+    int visible_limit = std::max(spec.max_visible, 1);
+    const float viewport_h = ImGui::GetIO().DisplaySize.y;
+    if (viewport_h > 0.0f) {
+        const int rows_fit = static_cast<int>((viewport_h - pos.y - kPopupBottomMargin - kPopupPadding * 2.0f) / kPopupRowHeight);
+        if (rows_fit > 0)
+            visible_limit = std::min(visible_limit, rows_fit);
+    }
+    const int visible = std::min(visible_limit, total);
     const int max_first = std::max(0, total - visible);
     state.first = std::clamp(state.first, 0, max_first);
     if (total > 0)

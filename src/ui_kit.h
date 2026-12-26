@@ -226,7 +226,7 @@ inline constexpr TypeStyle Footnote{FontWeight::Regular, 15.6f, 21.0f};
 inline constexpr TypeStyle Badge{FontWeight::Regular, 15.0f, 20.0f};
 inline constexpr TypeStyle BadgeStrong{FontWeight::Strong, 15.0f, 20.0f};
 inline constexpr TypeStyle Micro{FontWeight::Strong, 13.6f, 18.0f};
-inline constexpr TypeStyle Control{FontWeight::Regular, 13.0f, 16.0f};
+inline constexpr TypeStyle Control{FontWeight::Regular, 18.5f, 23.0f};
 } // namespace type
 
 // --- 设计语言 token ---
@@ -415,14 +415,14 @@ struct TextFieldResult {
 TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size_t buffer_size, ImVec2 pos,
                           const TextFieldSpec& spec, ImGuiInputTextFlags flags = 0);
 
-// macOS Combo Box：标准高度的输入框 + 右侧主题色 accent cap（内嵌 chevron）+ 非空时的清除按钮。
-// 外观比例取自 macbetter Combo Box，颜色改用当前项目的主题 token。
+// macOS Combo Box：输入框 + 右侧主题色 accent cap（内嵌 chevron）+ 非空时的清除按钮。
+// 形状与密度取自 macbetter Combo Box，按本项目 40pt 控件尺度等比放大，颜色使用主题 token。
 struct ComboBoxFieldSpec {
     std::string_view a11y_label;
     std::string_view a11y_help;
     const char* hint = nullptr;
-    float width = 240.0f;
-    float height = 28.0f;
+    float width = 320.0f;
+    float height = 40.0f;
     bool focused = false;
     std::string_view trigger_a11y_label;
     std::string_view clear_a11y_label;
