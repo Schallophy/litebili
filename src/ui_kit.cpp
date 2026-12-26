@@ -756,6 +756,7 @@ uint32_t iconCodepoint(Icon kind)
     case Icon::Spark: return 0xE412u;        // sparkles
     case Icon::Flame: return 0xE0D2u;        // flame
     case Icon::Refresh: return 0xE145u;      // refresh-cw
+    case Icon::ChevronDown: return 0xE06Du;   // chevron-down
     case Icon::ChevronLeft: return 0xE06Eu;  // chevron-left
     case Icon::ChevronRight: return 0xE06Fu; // chevron-right
     case Icon::Play: return 0xE13Cu;         // play

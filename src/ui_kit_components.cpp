@@ -19,13 +19,29 @@ constexpr float kSegmentTextPadding = 16.0f;
 constexpr float kSegmentRadius = 12.0f;
 constexpr float kSegmentItemRadius = 9.0f;
 
-constexpr float kPopupRowHeight = 36.0f;
+// macbetter Combo Box / Menu (macOS metrics)：28pt 控件、6pt 圆角、5pt 菜单内边距、24pt 行高。
+constexpr float kComboRadius = 6.0f;
+constexpr float kComboPadding = 8.0f;
+constexpr float kComboCapInset = 3.0f;
+constexpr float kComboChevron = 11.0f;
+constexpr float kComboClearGap = 6.0f;
+constexpr float kComboClearSize = 16.0f;
+constexpr float kComboClearTextSpace = 28.0f;
+constexpr float kComboFocusRing = 3.0f;
+constexpr float kComboClearDotRadius = 7.0f;
+constexpr float kComboClearCrossRadius = 2.4f;
+constexpr float kComboClearCrossStroke = 1.5f;
+
+constexpr float kPopupRowHeight = 24.0f;
 constexpr float kPopupPadding = 5.0f;
-constexpr float kPopupEmptyHeight = 40.0f;
-constexpr float kPopupRadius = 13.0f;
-constexpr float kPopupRowRadius = 8.0f;
+constexpr float kPopupEmptyHeight = 24.0f;
+constexpr float kPopupRadius = 12.0f;
+constexpr float kPopupRowRadius = 6.0f;
+constexpr float kPopupRowLead = 22.0f;
+constexpr float kPopupRowPaddingRight = 9.0f;
+constexpr float kPopupCheckInset = 8.0f;
+constexpr float kPopupCheckSize = 11.0f;
 constexpr float kPopupScrollbarWidth = 3.0f;
-constexpr float kPopupScrollGutter = 10.0f;
 
 constexpr float kToastPaddingX = 52.0f;
 constexpr float kToastHeight = 42.0f;
@@ -173,6 +189,114 @@ TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size
     return result;
 }
 
+ComboBoxFieldResult comboBoxField(const Fonts& fonts, const char* id, char* buffer, size_t buffer_size, ImVec2 pos,
+                                      const ComboBoxFieldSpec& spec, ImGuiInputTextFlags flags)
+{
+    ComboBoxFieldResult result;
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    if (!draw_list || !buffer || buffer_size == 0)
+        return result;
+    const ImVec2 field_max(pos.x + spec.width, pos.y + spec.height);
+    const bool hovering = ImGui::IsMouseHoveringRect(pos, field_max);
+    const std::string before(buffer);
+    const bool show_clear = buffer[0] != '\0';
+
+    // Field：标准填充 + 内嵌细边；编辑时使用 3pt accent halo。
+    draw_list->AddRectFilled(pos, field_max, color::SurfaceAlt, kComboRadius);
+    draw_list->AddRect(pos, field_max, color::LineStrong, kComboRadius, 0, stroke::hairline);
+
+    const float cap_size = spec.height - kComboCapInset * 2.0f;
+    const float cap_radius = std::max(3.0f, kComboRadius - kComboCapInset);
+    const float right_padding = cap_size + kComboCapInset
+        + (show_clear ? kComboClearTextSpace : kComboClearGap);
+    const float text_width = std::max(1.0f, spec.width - kComboPadding - right_padding);
+
+    // InputText 只占左侧文本区：左边距 8pt，右侧为 accent cap（以及非空时的清除按钮）留白。
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + kComboPadding, pos.y));
+    ImGui::SetNextItemWidth(text_width);
+    ImGui::PushFont(fonts.regular, type::Control.size);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0.0f, (spec.height - type::Control.size) * 0.5f));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(color::Ink));
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImGui::ColorConvertU32ToFloat4(color::Subtle));
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImGui::ColorConvertU32ToFloat4(withAlpha(color::Cyan, 0.30f)));
+    result.submitted = ImGui::InputTextWithHint(id, spec.hint ? spec.hint : "", buffer, buffer_size, flags);
+    ImGui::PopStyleColor(7);
+    ImGui::PopStyleVar(2);
+    ImGui::PopFont();
+
+    result.hovered = hovering;
+    result.active = ImGui::IsItemActive();
+    result.activated = ImGui::IsItemActivated();
+    result.changed = before != buffer;
+    const bool focused_now = spec.focused || result.active || result.activated;
+    const float mid_y = pos.y + spec.height * 0.5f;
+
+    // 清除按钮：实心圆 + 用小叉挖出字段底色，仅在有值或文本时出现，位于 accent cap 左侧。
+    std::string base_id = id ? std::string(id) : std::string("combo");
+    while (!base_id.empty() && base_id.front() == '#')
+        base_id.erase(base_id.begin());
+    if (show_clear) {
+        const ImVec2 clear_center(field_max.x - (cap_size + kComboCapInset + kComboClearGap)
+                                      - kComboClearSize * 0.5f,
+                                  mid_y);
+        const ImVec2 hit_min(clear_center.x - 12.0f, mid_y - 12.0f);
+        const ImVec2 hit_max(clear_center.x + 12.0f, mid_y + 12.0f);
+        const bool clear_hovered = ImGui::IsMouseHoveringRect(hit_min, hit_max);
+        const std::string clear_id = base_id + "_clear";
+        bool clear_activated = clear_hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+        if (!spec.clear_a11y_label.empty()) {
+            a11y::addButton(clear_id, spec.clear_a11y_label,
+                            {hit_min.x, hit_min.y, hit_max.x - hit_min.x, hit_max.y - hit_min.y}, true, false);
+            clear_activated = clear_activated || a11y::consumePress(clear_id);
+        }
+        result.clear_clicked = clear_activated;
+        draw_list->AddCircleFilled(clear_center, kComboClearDotRadius, color::Subtle);
+        draw_list->AddLine(ImVec2(clear_center.x - kComboClearCrossRadius, clear_center.y - kComboClearCrossRadius),
+                           ImVec2(clear_center.x + kComboClearCrossRadius, clear_center.y + kComboClearCrossRadius),
+                           color::SurfaceAlt, kComboClearCrossStroke);
+        draw_list->AddLine(ImVec2(clear_center.x + kComboClearCrossRadius, clear_center.y - kComboClearCrossRadius),
+                           ImVec2(clear_center.x - kComboClearCrossRadius, clear_center.y + kComboClearCrossRadius),
+                           color::SurfaceAlt, kComboClearCrossStroke);
+        if (clear_hovered)
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    }
+
+    // Trigger（accent cap）：贴右内嵌 3pt 的 22pt 方形主题色按钮，内部居中 11pt chevron。
+    const ImVec2 cap_min(field_max.x - kComboCapInset - cap_size, pos.y + kComboCapInset);
+    const ImVec2 cap_max(cap_min.x + cap_size, cap_min.y + cap_size);
+    const bool cap_hovered = ImGui::IsMouseHoveringRect(cap_min, cap_max);
+    bool cap_clicked = cap_hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+    const std::string trigger_id = base_id + "_trigger";
+    if (!spec.trigger_a11y_label.empty()) {
+        a11y::addButton(trigger_id, spec.trigger_a11y_label,
+                        {cap_min.x, cap_min.y, cap_max.x - cap_min.x, cap_max.y - cap_min.y}, true, false);
+        cap_clicked = cap_clicked || a11y::consumePress(trigger_id);
+    }
+    result.trigger_clicked = cap_clicked;
+    const bool cap_pressed = cap_hovered && ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    draw_list->AddRectFilled(cap_min, cap_max,
+                             cap_pressed ? mixColor(color::Cyan, color::OnAccent, 0.12f) : color::Cyan,
+                             cap_radius);
+    icon(draw_list, fonts, Icon::ChevronDown, ImVec2((cap_min.x + cap_max.x) * 0.5f, mid_y), kComboChevron,
+         color::OnAccent);
+    if (cap_hovered)
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+
+    if (focused_now) {
+        const float half = kComboFocusRing * 0.5f;
+        draw_list->AddRect(ImVec2(pos.x - half, pos.y - half), ImVec2(field_max.x + half, field_max.y + half),
+                           withAlpha(color::Cyan, 0.9f), kComboRadius + half, 0, kComboFocusRing);
+    }
+    a11y::addTextField(id, spec.a11y_label, buffer, {pos.x, pos.y, spec.width, spec.height}, true, focused_now,
+                       spec.a11y_help);
+    return result;
+}
+
 PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std::vector<PopupListItem>& items,
                           PopupListState& state, const PopupListSpec& spec)
 {
@@ -210,8 +334,8 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
         + (visible > 0 ? static_cast<float>(visible) * kPopupRowHeight : kPopupEmptyHeight);
     const ImVec2 drop_min = pos;
     const ImVec2 drop_max(pos.x + width, pos.y + list_height);
+    // 菜单悬停本身不改变高亮；指针在列表上时接管滚轮，高亮跟随鼠标所在行。
     result.pointer_inside = ImGui::IsMouseHoveringRect(drop_min, drop_max);
-    const float scroll_gutter = total > visible ? kPopupScrollGutter : 0.0f;
 
     if (total > visible && result.pointer_inside) {
         ImGuiIO& io = ImGui::GetIO();
@@ -226,25 +350,34 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
         }
     }
 
+    // macbetter menu：12pt 圆角、5pt 内边距、近乎不透明的抬升材质、玻璃边线与向下投影。
     drawElevation(draw_list, drop_min, drop_max, kPopupRadius, Elevation::Popup);
     draw_list->AddRectFilled(drop_min, drop_max, color::PopupSurface, kPopupRadius);
     draw_list->AddRect(drop_min, drop_max, color::PopupBorder, kPopupRadius, 0, stroke::hairline);
+    if (currentTheme() == Theme::Dark) {
+        draw_list->AddLine(ImVec2(drop_min.x + kPopupRadius, drop_min.y + 1.0f),
+                           ImVec2(drop_max.x - kPopupRadius, drop_min.y + 1.0f),
+                           withAlpha(color::ImageTint, 0.10f), stroke::hairline);
+    }
 
     if (visible == 0) {
         const std::string empty_text(spec.empty_text);
-        const ImVec2 center((drop_min.x + drop_max.x) * 0.5f, drop_min.y + list_height * 0.5f);
-        textCenter(draw_list, fonts, type::Caption, center, color::Muted, empty_text);
+        textMid(draw_list, fonts, type::Control,
+                drop_min.x + kPopupPadding + kPopupRowPaddingRight,
+                drop_min.y + kPopupPadding + kPopupEmptyHeight * 0.5f,
+                color::Muted, empty_text);
         a11y::addStaticText(spec.empty_a11y_id, empty_text, {drop_min.x, drop_min.y, width, list_height});
         return result;
     }
 
+    constexpr TypeStyle strong_control{FontWeight::Strong, type::Control.size, type::Control.line_height};
     const int first = state.first;
     for (int row = 0; row < visible; ++row) {
         const int index = first + row;
         const PopupListItem& item = items[static_cast<size_t>(index)];
         const ImVec2 option_min(drop_min.x + kPopupPadding,
                                 drop_min.y + kPopupPadding + static_cast<float>(row) * kPopupRowHeight);
-        const ImVec2 option_max(drop_max.x - kPopupPadding, option_min.y + kPopupRowHeight - 2.0f);
+        const ImVec2 option_max(drop_max.x - kPopupPadding, option_min.y + kPopupRowHeight);
         a11y::addButton(item.id, item.label,
                         {option_min.x, option_min.y, option_max.x - option_min.x, option_max.y - option_min.y},
                         item.enabled, index == state.highlighted);
@@ -254,26 +387,46 @@ PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std
         const bool highlighted = index == state.highlighted;
         const float row_center_y = option_min.y + (option_max.y - option_min.y) * 0.5f;
         if (highlighted)
-            draw_list->AddRectFilled(option_min, option_max, color::PopupHighlight, kPopupRowRadius);
+            draw_list->AddRectFilled(option_min, option_max, color::Cyan, kPopupRowRadius);
 
-        const float check_space = item.current ? 20.0f : 0.0f;
-        const std::string label = ellipsize(fonts, type::BodySmall, item.label,
-                                            (option_max.x - option_min.x) - 24.0f - scroll_gutter - check_space);
-        textMid(draw_list, fonts, type::BodySmall, option_min.x + 12.0f, row_center_y,
-                highlighted ? color::Ink : color::Text, label);
+        const ImU32 foreground = !item.enabled ? color::Subtle : (highlighted ? color::OnAccent : color::Ink);
         if (item.current) {
-            const ImVec2 check_center(option_max.x - scroll_gutter - 13.0f, row_center_y);
-            icon(draw_list, fonts, Icon::Check, check_center, 14.0f, color::Cyan);
+            const ImVec2 indicator_center(option_min.x + kPopupCheckInset + kPopupCheckSize * 0.5f, row_center_y);
+            icon(draw_list, fonts, Icon::Check, indicator_center, kPopupCheckSize, foreground);
+        }
+
+        const float label_width = (option_max.x - option_min.x) - kPopupRowLead - kPopupRowPaddingRight;
+        const std::string label = ellipsize(fonts, type::Control, item.label, label_width);
+        const float text_x = option_min.x + kPopupRowLead;
+        const bool has_match = item.match_offset >= 0 && item.match_length > 0
+            && item.match_offset + item.match_length <= static_cast<int>(item.label.size());
+        if (has_match && label == item.label) {
+            const size_t offset = static_cast<size_t>(item.match_offset);
+            const size_t length = static_cast<size_t>(item.match_length);
+            const std::string_view whole(item.label);
+            const std::string_view parts[] = {whole.substr(0, offset), whole.substr(offset, length),
+                                              whole.substr(offset + length)};
+            const TypeStyle styles[] = {type::Control, strong_control, type::Control};
+            float cursor_x = text_x;
+            for (size_t part = 0; part < 3; ++part) {
+                if (parts[part].empty())
+                    continue;
+                textMid(draw_list, fonts, styles[part], cursor_x, row_center_y, foreground, parts[part]);
+                cursor_x += measureWidth(fonts, styles[part], parts[part]);
+            }
+        } else {
+            textMid(draw_list, fonts, type::Control, text_x, row_center_y, foreground, label);
         }
         if (hit.pressed)
             result.clicked = index;
     }
 
-    if (total > visible) {
-        const float track_x = drop_max.x - 8.5f;
-        const float track_top = drop_min.y + 8.0f;
-        const float track_h = list_height - 16.0f;
-        const float thumb_h = std::max(24.0f, track_h * static_cast<float>(visible) / static_cast<float>(total));
+    // 原生菜单的 overlay 滚动条只在指针进入菜单 / 滚动时出现，不长期占据文字右缘。
+    if (total > visible && result.pointer_inside) {
+        const float track_x = drop_max.x - 7.5f;
+        const float track_top = drop_min.y + 6.0f;
+        const float track_h = list_height - 12.0f;
+        const float thumb_h = std::max(20.0f, track_h * static_cast<float>(visible) / static_cast<float>(total));
         const float thumb_y = track_top + (track_h - thumb_h)
             * static_cast<float>(first) / static_cast<float>(max_first);
         draw_list->AddRectFilled(ImVec2(track_x, track_top), ImVec2(track_x + kPopupScrollbarWidth, track_top + track_h),

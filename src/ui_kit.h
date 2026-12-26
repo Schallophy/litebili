@@ -131,7 +131,6 @@ inline ImU32 SkeletonHighlight = IM_COL32(255, 255, 255, 66);
 // 浮层菜单：比所在面板略抬升；高亮只做中性提亮，不把整行染成强调色。
 inline ImU32 PopupSurface = IM_COL32(255, 255, 255, 255);
 inline ImU32 PopupBorder = IM_COL32(216, 216, 224, 255);
-inline ImU32 PopupHighlight = IM_COL32(238, 238, 242, 255);
 inline ImU32 PopupScrollbar = IM_COL32(140, 140, 150, 255);
 
 // 登录弹窗左半边的纸质浅色面板在所有主题下保持浅色，保证二维码可扫。
@@ -177,6 +176,7 @@ enum class Icon {
     Spark,
     Flame,
     Refresh,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
     Play,
@@ -226,6 +226,7 @@ inline constexpr TypeStyle Footnote{FontWeight::Regular, 15.6f, 21.0f};
 inline constexpr TypeStyle Badge{FontWeight::Regular, 15.0f, 20.0f};
 inline constexpr TypeStyle BadgeStrong{FontWeight::Strong, 15.0f, 20.0f};
 inline constexpr TypeStyle Micro{FontWeight::Strong, 13.6f, 18.0f};
+inline constexpr TypeStyle Control{FontWeight::Regular, 13.0f, 16.0f};
 } // namespace type
 
 // --- 设计语言 token ---
@@ -414,6 +415,30 @@ struct TextFieldResult {
 TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size_t buffer_size, ImVec2 pos,
                           const TextFieldSpec& spec, ImGuiInputTextFlags flags = 0);
 
+// macOS Combo Box：标准高度的输入框 + 右侧主题色 accent cap（内嵌 chevron）+ 非空时的清除按钮。
+// 外观比例取自 macbetter Combo Box，颜色改用当前项目的主题 token。
+struct ComboBoxFieldSpec {
+    std::string_view a11y_label;
+    std::string_view a11y_help;
+    const char* hint = nullptr;
+    float width = 240.0f;
+    float height = 28.0f;
+    bool focused = false;
+    std::string_view trigger_a11y_label;
+    std::string_view clear_a11y_label;
+};
+struct ComboBoxFieldResult {
+    bool hovered = false;
+    bool active = false;
+    bool activated = false;
+    bool submitted = false;
+    bool changed = false;
+    bool trigger_clicked = false;
+    bool clear_clicked = false;
+};
+ComboBoxFieldResult comboBoxField(const Fonts& fonts, const char* id, char* buffer, size_t buffer_size, ImVec2 pos,
+                                  const ComboBoxFieldSpec& spec, ImGuiInputTextFlags flags = 0);
+
 // 浮层候选列表：抬升表面、阴影、悬停 / 键盘高亮、当前项勾选、滚轮与滚动条全在组件内部。
 // 调用方只提供过滤后的条目和锚点；state 由页面持有，在编辑会话开始 / 结束时重置。
 struct PopupListState {
@@ -426,6 +451,8 @@ struct PopupListItem {
     std::string label;
     bool current = false;
     bool enabled = true;
+    int match_offset = -1; // 查询命中的字节区间，用于把匹配部分加重
+    int match_length = 0;
 };
 struct PopupListSpec {
     int max_visible = 6;

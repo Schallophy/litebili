@@ -40,14 +40,26 @@
 
 单行输入框。承担背景、圆角、描边、hover / focus 青色描边、ImGui 内部 padding / 文字 / 选区颜色，并登记可编辑的 Accessibility `AXTextField`。页面只给 `TextFieldSpec{ a11y_label, hint, width, height, focused }` 与缓冲区。
 
+### `ui::comboBoxField`
+
+macOS Combo Box 输入区，结构、比例、焦点和按钮位置遵照 [macbetter Combo Box](https://macbetter.dev/docs/components/combo-box) 的 macOS 规格，颜色映射到本项目 token：
+
+- 28pt 字段、6pt 圆角、`SurfaceAlt` 填充、`LineStrong` 细边、8pt 左内边距、13px 常规输入字；
+- 右侧内嵌 3pt 的 22pt 主题色 accent cap（`Cyan` 底、`OnAccent` 11pt Lucide `chevron-down`），按下时稍微压暗；
+- 有值或文本时在 cap 左侧显示 16pt 实心圆清除按钮，圆内小叉使用字段底色；点击 trigger / clear 可分别展开列表与清空查询；
+- 编辑时显示 3pt、90% `Cyan` 的焦点 halo；trigger 与 clear 各自登记 Accessibility 按钮，输入框登记为 `AXTextField`。
+
+页面只传 `ComboBoxFieldSpec`、缓冲区和坐标；不再自行拼输入框样式或画箭头。
+
 ### `ui::popupList`
 
-搜索候选或下拉菜单。调用方只提供过滤后的 `PopupListItem{ id, label, current, enabled }` 与 `PopupListState`（页面持有，会话结束重置）。组件负责：
+macbetter macOS Menu 风格的下拉列表。调用方提供过滤后的 `PopupListItem{ id, label, current, enabled, match_offset, match_length }` 与 `PopupListState`（页面持有，会话结束重置）。组件负责：
 
-- `PopupSurface / PopupBorder` 抬升表面、`Elevation::Popup` 阴影、圆角与内边距；
-- 中性 `PopupHighlight` 悬停 / 键盘高亮，当前生效项行尾 Lucide 对勾；
-- `↑/↓` 循环、高亮自动滚入可见区域、滚轮 / 触控板累计按行滚动、3pt 细滚动条；
-- 为空时显示 Muted 文案；候选项自动登记 Accessibility 按钮并消费 `AXPress` / 鼠标点击。
+- `PopupSurface / PopupBorder`、`Elevation::Popup`、12pt 圆角、5pt 内边距；深色顶部带一条玻璃高光，列表与字段之间 `sideOffset=4`；
+- 24pt 紧凑行高、6pt 行圆角；当前选中 / 悬停 / 键盘高亮使用**整行实心 `Cyan`** + `OnAccent` 文字与对勾；普通行 `Ink`，禁用 `Subtle`；
+- 带可勾选列时所有行左侧预留 22pt lead；当前项在行首 8pt 处显示 11pt Lucide 对勾，未选中不显示；查询命中的字节区间使用 `Strong` 字重加重；
+- `↑/↓` 循环、高亮自动滚入可见区域、滚轮 / 触控板累计按行滚动；overlay 细滚动条只在指针进入菜单时出现；空结果使用 13px `Muted` 左对齐文案；
+- 候选项自动登记 Accessibility 按钮并消费 `AXPress` / 鼠标点击。
 
 ### `ui::badge`
 
@@ -86,7 +98,7 @@
 
 1. 在 CMake 链接 `litebili_ui`（或复用同组源文件），并把 `assets/fonts/lucide/` 加入资源包。
 2. 启动时调用 `ui::configureImGuiStyle()`，设置 `ui::setTheme()`，再调用 `ui::loadFonts()`；平台层需提供 `platform::pingFangFontPath()` / `platform::resourcePath()` 等字体与资源定位函数。
-3. 在自己的页面里只组合 `ui::button`、`ui::navItem`、`ui::segmentedControl`、`ui::textField`、`ui::popupList`、`ui::badge`、`ui::toast` 等组件，并用 `ui::space` / `ui::radius` / `ui::type` 排版。
+3. 在自己的页面里只组合 `ui::button`、`ui::navItem`、`ui::segmentedControl`、`ui::textField` / `ui::comboBoxField`、`ui::popupList`、`ui::badge`、`ui::toast` 等组件，并用 `ui::space` / `ui::radius` / `ui::type` 排版。
 4. 修改外观时改 token 或组件一次，所有页面同步生效；不要在业务页面覆盖样式。
 
 后续若要发布成独立包，可直接分发 `litebili_ui` 目标及其字体资源；不要把业务控制器或 LiteBili 数据模型放进去。当前 `litebili_ui` 仍通过平台回调获取本机字体与资源路径，跨出本仓库时需要提供对应的 macOS 平台实现。

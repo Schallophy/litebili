@@ -198,15 +198,18 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             installed_font_families_loaded = true;
         }
 
-        constexpr float kInputWidth = 248.0f;
-        constexpr float kInputHeight = 40.0f;
+        // macbetter Combo Box macOS 规格：28pt 字段、右侧 accent cap、非空时显示清除按钮。
+        constexpr float kInputWidth = 240.0f;
+        constexpr float kInputHeight = 28.0f;
         const ImVec2 input_min(row_right - kInputWidth, center_y - kInputHeight * 0.5f);
         const ImVec2 input_max(input_min.x + kInputWidth, input_min.y + kInputHeight);
+        bool reset_popup_navigation = false;
         std::string accessible_value;
         if (ui::a11y::consumeValue("font_family_input", accessible_value)) {
             std::snprintf(font_name_input, sizeof(font_name_input), "%s", accessible_value.c_str());
             font_editor_open = true;
             font_popup_state = {};
+            reset_popup_navigation = true;
         }
         if (!font_editor_open) {
             std::snprintf(font_name_input, sizeof(font_name_input), "%s", fonts.family_label.c_str());
@@ -233,20 +236,40 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             }
         }
 
-        ui::TextFieldSpec field_spec;
+        ui::ComboBoxFieldSpec field_spec;
         field_spec.a11y_label = "字体";
         field_spec.a11y_help = "输入字体名筛选本机字体";
         field_spec.hint = "输入字体名";
         field_spec.width = kInputWidth;
         field_spec.height = kInputHeight;
         field_spec.focused = font_editor_open;
-        const ui::TextFieldResult field = ui::textField(
+        field_spec.trigger_a11y_label = "显示字体列表";
+        field_spec.clear_a11y_label = "清除字体名";
+        const ui::ComboBoxFieldResult field = ui::comboBoxField(
             fonts, "##font_family_input", font_name_input, sizeof(font_name_input), input_min, field_spec,
             ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_EnterReturnsTrue);
-        if (field.activated || field.active)
-            font_editor_open = true;
-        if (field.activated || field.changed)
+        if (field.changed || field.activated) {
             font_popup_state = {};
+            reset_popup_navigation = true;
+        }
+        if (field.clear_clicked) {
+            font_name_input[0] = '\0';
+            font_editor_open = true;
+            font_popup_state = {};
+            reset_popup_navigation = true;
+        }
+        if (field.trigger_clicked) {
+            font_popup_state = {};
+            if (font_editor_open) {
+                font_editor_open = false;
+                ImGui::ClearActiveID();
+            } else {
+                font_editor_open = true;
+                reset_popup_navigation = true;
+            }
+        } else if (field.activated || field.active) {
+            font_editor_open = true;
+        }
 
         const std::string query = trimAscii(font_name_input);
         const std::string lower_query = lowercaseAscii(query);
@@ -258,23 +281,44 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
                 if (pristine || query.empty() || lowercaseAscii(family).find(lower_query) != std::string::npos)
                     matches.push_back(&family);
             }
+            // 刚打开时把当前字体滚入视野并作为高亮项（Mac 菜单 / Base UI 的选中对齐行为）。
+            constexpr int kMenuVisible = 12;
+            if (reset_popup_navigation && pristine) {
+                for (size_t i = 0; i < matches.size(); ++i) {
+                    if (*matches[i] != fonts.family_label)
+                        continue;
+                    font_popup_state.highlighted = static_cast<int>(i);
+                    const int max_first = std::max(0, static_cast<int>(matches.size()) - kMenuVisible);
+                    font_popup_state.first = std::clamp(static_cast<int>(i) - kMenuVisible / 2, 0, max_first);
+                    break;
+                }
+            }
         }
 
         std::vector<ui::PopupListItem> popup_items;
         popup_items.reserve(matches.size());
+        const bool show_match = font_editor_open && !pristine && !lower_query.empty();
         for (size_t i = 0; i < matches.size(); ++i) {
             ui::PopupListItem item;
             item.id = "##font_family_option_" + std::to_string(i);
             item.label = *matches[i];
             item.current = *matches[i] == fonts.family_label;
+            if (show_match) {
+                const size_t at = lowercaseAscii(*matches[i]).find(lower_query);
+                if (at != std::string::npos) {
+                    item.match_offset = static_cast<int>(at);
+                    item.match_length = static_cast<int>(lower_query.size());
+                }
+            }
             popup_items.push_back(std::move(item));
         }
         ui::PopupListResult popup;
         if (font_editor_open) {
             ui::PopupListSpec popup_spec;
+            popup_spec.max_visible = 12;
             popup_spec.empty_text = "没有匹配的字体";
             popup_spec.empty_a11y_id = "font_no_matches";
-            popup = ui::popupList(fonts, ImVec2(input_min.x, input_max.y + 8.0f), kInputWidth, popup_items,
+            popup = ui::popupList(fonts, ImVec2(input_min.x, input_max.y + 4.0f), kInputWidth, popup_items,
                                   font_popup_state, popup_spec);
         }
 
@@ -284,7 +328,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         bool blur_requested = false;
         if (chosen_index >= 0 && chosen_index < static_cast<int>(matches.size())) {
             const std::string chosen = *matches[static_cast<size_t>(chosen_index)];
-            applyFontFamilyName(chosen);
+            if (chosen != fonts.family_label)
+                applyFontFamilyName(chosen);
             blur_requested = true;
         } else if (font_editor_open && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             blur_requested = true;
