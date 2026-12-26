@@ -321,13 +321,18 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     title_regions.reserve(title_lines.size());
     const std::string author_label = video.author.empty() ? "未知 UP 主" : video.author;
     bool title_pressed = false;
+    const float title_line_gap = std::max(0.0f, title_line_h - title_style.size);
     for (size_t i = 0; i < title_lines.size(); ++i) {
         const float line_width = ui::measureWidth(fonts, title_style, title_lines[i]);
         if (line_width <= 0.0f)
             continue;
         const float line_center_y = title_y + static_cast<float>(i) * title_line_h + title_line_h * 0.5f;
-        const ImVec2 line_pos(pos.x, line_center_y - title_style.size * 0.5f);
-        const ImVec2 line_size(line_width, title_style.size);
+        // 相邻两行之间的行距空隙由两行 hitbox 各承担一半：上一行向下、下一行向上，边界在行间中线相接。
+        // 首行上方 / 末行下方仍保持原字框高度，不侵占标题块以外的留白。
+        const float extend_up = i > 0 ? title_line_gap * 0.5f : 0.0f;
+        const float extend_down = i + 1 < title_lines.size() ? title_line_gap * 0.5f : 0.0f;
+        const ImVec2 line_pos(pos.x, line_center_y - title_style.size * 0.5f - extend_up);
+        const ImVec2 line_size(line_width, title_style.size + extend_up + extend_down);
         const std::string line_id = i == 0 ? title_id : "##card_title_" + bvid_key + "_" + std::to_string(i + 1);
         ui::ButtonState line_state = ui::hitButtonClipped(line_id.c_str(), line_pos, line_size, clip_min, clip_max, true);
         register_link(line_id, author_label, line_pos, line_size);

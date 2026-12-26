@@ -46,7 +46,7 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 
 - CMake 在 `Release` / `MinSizeRel` 下强制 `LITEBILI_DEBUG_UI_ENABLED=OFF`；其他构建类型提供 `LITEBILI_ENABLE_DEBUG_UI` 选项（默认 ON）。只有启用时才把 `src/debug_overlay.cpp` 加入 `litebili` 并定义 `LITEBILI_DEBUG_MODE=1`。因此 Release 二进制没有 `ui::debug::drawHitRegion` 符号、没有 debug 对象文件、没有 `AppOptions::debug_mode` 字段，`--debug` 与未知参数一样被拒绝。
 - 运行时通过 `litebili --debug` 或 `LITEBILI_DEBUG=1` 开启；无头模式支持 `--headless --debug`。启动参数与字段声明都包在 `#if LITEBILI_DEBUG_MODE` 内。
-- `drawCard()` 末尾在 debug 开启时对 **封面、每一行标题、作者名** 的独立命中区分别调用 `ui::debug::drawHitRegion()`，矩形与各自 `hitButtonClipped()` 使用的 bounds / viewport 交集完全一致。每个标题行只按该行实际文字的 advance 宽度与 `CardTitle.size` 高度建立热区，较短第二行右侧留白不在热区内；作者区是作者名的 Meta 布局框；统计信息与空白没有区域。填充与描边取唯一 `color::Accent`：默认 alpha 0.075 / 描边 1.5pt，hover 0.16，active 0.24 / 描边 2pt。它只叠加在最终卡片内容之上，不参与输入、滚动、AX 或布局。
+- `drawCard()` 末尾在 debug 开启时对 **封面、每一行标题、作者名** 的独立命中区分别调用 `ui::debug::drawHitRegion()`，矩形与各自 `hitButtonClipped()` 使用的 bounds / viewport 交集完全一致。每个标题行只按该行实际文字的 advance 宽度建立热区；纵向基础高度为 `CardTitle.size`，行距空隙 `CardTitle.line_height - CardTitle.size` 由相邻两行 hitbox 各承担一半：上一行向下、下一行向上，边界在行间中线相接，因此多行标题内部没有竖直死区。首行上方与末行下方不延伸，单行标题严格保持 `CardTitle.size` 高度；较短第二行右侧留白不在热区内。作者区是作者名的 Meta 布局框；统计信息与空白没有区域。填充与描边取唯一 `color::Accent`：默认 alpha 0.075 / 描边 1.5pt，hover 0.16，active 0.24 / 描边 2pt。它只叠加在最终卡片内容之上，不参与输入、滚动、AX 或布局。
 - `make debug` 以 `--debug` 启动开发构建；`make release` 输出到 `build-release/`，不包含任何 debug 代码或文案。
 
 ## 线程模型
@@ -72,7 +72,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 
 - `BatchFeed` 维护连续视频队列与当前窗口起点；每批窗口固定 8 个（4 列 × 2 行），接口返回的尾巴可以不足 8 个。
 - 页面在 `drawMain()` 里计算标题、批次导航条、视频网格的位置；`drawGrid()` 只按槽位 0..7 绘制 `itemInCurrentBatch(slot)`。
-- 卡片没有独立 ImGui 子窗口，也没有覆盖整张卡片的命中项：在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据，再为封面、每个实际标题行、作者名分别注册互不重叠的命中区域。标题每行热区宽 = 该行 `measureWidth(CardTitle, line)`，高 = `CardTitle.size`，以该行中心定位；单行标题没有第二行热区，换行的较短第二行也只有文字宽度可点。封面（含推荐理由 / 时长角标）与任一标题行都调用 `platform::openUrl(watchUrl(video))` 打开视频页；作者名仅在 B 站 `owner.mid` 有效时调用 `authorSpaceUrl(video)` 打开 `https://space.bilibili.com/<mid>`。播放量、弹幕、标题第二行留白、行间空白与卡片边缘均无命中效果。卡片不做悬停底色变化，只在可点击区域使用手型光标。
+- 卡片没有独立 ImGui 子窗口，也没有覆盖整张卡片的命中项：在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据，再为封面、每个实际标题行、作者名分别注册互不重叠的命中区域。标题每行热区宽 = 该行 `measureWidth(CardTitle, line)`；基础纵向范围是以行中心为轴的 `CardTitle.size`，多行时把行距空隙 `line_height - size` 平分给上下相邻两行，上一行向下延伸、下一行向上延伸到中线相接；首行上方、末行下方和单行标题不延伸。单行标题没有第二行热区，换行的较短第二行只有文字宽度可点。封面（含推荐理由 / 时长角标）与任一标题行都调用 `platform::openUrl(watchUrl(video))` 打开视频页；作者名仅在 B 站 `owner.mid` 有效时调用 `authorSpaceUrl(video)` 打开 `https://space.bilibili.com/<mid>`。播放量、弹幕、标题第二行留白、行间空白与卡片边缘均无命中效果。卡片不做悬停底色变化，只在可点击区域使用手型光标。
 - 封面框宽度来自四列网格，高度始终为 `card_w * 9 / 16`，整张 16:9 纹理铺满，不做非等比缩放。两行卡片与行间距组成内容高度；内容高于网格视口时启用纵向滚动（`FeedSession::scroll_offset`），鼠标滚轮在首页网格区域调整偏移，右侧绘制滚动条，卡片通过 `PushClipRect` 裁剪绘制并用 `hitButtonClipped()` 把命中区限制在可见部分。切换 / 刷新批次时滚动位置回到顶部。
 - 封面来自 CDN 的 `480w_270h_1c.jpg` 规格，由 `ImageLoader` 下载并用 ImageIO 解码成不透明 RGBA8；`TextureCache` 以 URL 为键缓存 Metal 纹理。加载中或加载失败时显示单一纯色圆角占位。运行中可用 `--ctl placeholders [on|off|toggle]` 强制视频卡片只显示纯色占位并跳过封面请求，也可立即恢复封面。
 
