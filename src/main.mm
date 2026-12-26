@@ -124,7 +124,7 @@ int main(int argc, char** argv)
 
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_TRUE);
-    GLFWwindow* window = glfwCreateWindow(window_w, window_h, "litebili", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(window_w, window_h, "LiteBili", nullptr, nullptr);
     if (!window) {
         glfwTerminate();
         return 1;
@@ -134,7 +134,7 @@ int main(int argc, char** argv)
                      work_y + std::max(0, (work_h - window_h) / 2));
 
     NSWindow* ns_window = glfwGetCocoaWindow(window);
-    ns_window.title = @"litebili";
+    ns_window.title = @"LiteBili";
     ns_window.titleVisibility = NSWindowTitleHidden;
     ns_window.titlebarAppearsTransparent = YES;
     ns_window.styleMask |= NSWindowStyleMaskFullSizeContentView;

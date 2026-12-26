@@ -1,10 +1,10 @@
-# litebili
+# LiteBili
 
 轻量、原生的 B 站 macOS 桌面客户端。使用 C++20、Dear ImGui（FreeType 字体栅格化）和 Metal 后端。
 
 第一版以 **首页浏览** 和 **账号登录** 为核心，并支持自定义界面字体。不内置网页视图，不依赖 Electron。
 
-![litebili 首页](docs/screenshots/home.png)
+![LiteBili 首页](docs/screenshots/home.png)
 
 
 ## 第一版功能
@@ -161,4 +161,4 @@ LITEBILI_NO_ACTIVATE=1 ./build/litebili.app/Contents/MacOS/litebili   # 后台�
 
 项目代码采用 MIT License，见 [LICENSE](LICENSE)。第三方组件及其许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-litebili 是独立项目，与哔哩哔哩官方无关联。
+LiteBili 是独立项目，与哔哩哔哩官方无关联。

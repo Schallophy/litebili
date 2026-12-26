@@ -41,7 +41,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
     // 品牌：顶部留出 macOS 红绿灯的位置。
     const ImVec2 brand_pos(24.0f, 50.0f);
     dl->AddCircleFilled(ImVec2(brand_pos.x + 5.0f, brand_pos.y + 14.0f), 4.5f, ui::color::Pink);
-    ui::text(dl, fonts, ui::type::Brand, ImVec2(brand_pos.x + 17.0f, brand_pos.y - 3.0f), ui::color::RailText, "litebili");
+    ui::text(dl, fonts, ui::type::Brand, ImVec2(brand_pos.x + 17.0f, brand_pos.y - 3.0f), ui::color::RailText, "LiteBili");
     ui::text(dl, fonts, ui::type::Footnote, ImVec2(brand_pos.x, brand_pos.y + 39.0f), ui::color::RailMuted, "轻量逛 B 站");
 
     // 导航
