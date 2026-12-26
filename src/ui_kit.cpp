@@ -700,7 +700,7 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     switch (spec.style) {
     case ButtonStyle::GhostLight:
         if (spec.enabled && hit.hovered)
-            bg = hit.active ? IM_COL32(224, 232, 241, 255) : IM_COL32(240, 244, 248, 255);
+            bg = hit.active ? IM_COL32(218, 227, 238, 255) : IM_COL32(232, 238, 245, 255);
         fg = spec.enabled ? color::Ink : withAlpha(color::Subtle, 0.55f);
         icon_fg = fg;
         break;
@@ -709,13 +709,13 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
             bg = withAlpha(color::Ink, 0.90f);
             fg = color::RailText;
         } else if (!spec.enabled) {
-            bg = IM_COL32(72, 84, 102, 255);
+            bg = IM_COL32(73, 89, 111, 255);
             fg = withAlpha(color::RailText, 0.78f);
         } else if (hit.active) {
-            bg = IM_COL32(9, 13, 21, 255);
+            bg = IM_COL32(10, 15, 25, 255);
             fg = color::RailText;
         } else if (hit.hovered) {
-            bg = IM_COL32(31, 42, 60, 255);
+            bg = color::RailCardHover;
             fg = color::RailText;
         } else {
             bg = color::Ink;
@@ -724,13 +724,13 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
         icon_fg = fg;
         break;
     case ButtonStyle::Accent:
-        bg = hit.active ? color::PinkDeep : (hit.hovered ? IM_COL32(255, 126, 164, 255) : color::Pink);
+        bg = hit.active ? color::PinkDeep : (hit.hovered ? IM_COL32(255, 148, 180, 255) : color::Pink);
         fg = color::Ink;
         icon_fg = fg;
         break;
     case ButtonStyle::OutlineDark:
         if (hit.hovered) {
-            bg = hit.active ? IM_COL32(45, 57, 78, 255) : color::RailCardHover;
+            bg = hit.active ? color::RailBorder : color::RailCardHover;
             fg = color::RailText;
         } else {
             fg = color::RailMuted;

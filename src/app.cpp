@@ -148,10 +148,10 @@ void AppImpl::handleFeedResult(FeedFetchResult& result)
         } else if (arrived == FetchPurpose::AppendNewBatch) {
             session.pending_refresh_first = false;
             showToast("换一批失败：" + ui::ellipsize(fonts, ui::type::BodySmall, result.error, 320.0f),
-                      ui::color::Danger);
+                      ui::color::DangerOnDark);
         } else {
             showToast("下一批加载失败：" + ui::ellipsize(fonts, ui::type::BodySmall, result.error, 300.0f),
-                      ui::color::Danger);
+                      ui::color::DangerOnDark);
         }
         return;
     }

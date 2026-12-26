@@ -68,7 +68,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         if (active) {
             background = state.active ? mixColor(ui::color::Cyan, ui::color::Ink, 0.12f) : ui::color::Cyan;
         } else if (state.hovered) {
-            background = state.active ? IM_COL32(36, 47, 66, 255) : ui::color::RailCard;
+            background = state.active ? ui::color::RailCardHover : ui::color::RailCard;
         }
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
@@ -95,7 +95,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         if (active) {
             background = state.active ? mixColor(ui::color::Cyan, ui::color::Ink, 0.12f) : ui::color::Cyan;
         } else if (state.hovered) {
-            background = state.active ? IM_COL32(36, 47, 66, 255) : ui::color::RailCard;
+            background = state.active ? ui::color::RailCardHover : ui::color::RailCard;
         }
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
@@ -158,7 +158,7 @@ void AppImpl::drawToast(ImDrawList* dl, ImVec2 display, double now)
         dl->AddRectFilled(ImVec2(p0.x - e, p0.y - e + 5.0f), ImVec2(p1.x + e, p1.y + e + 5.0f),
                           IM_COL32(0, 0, 0, static_cast<int>(8 * alpha)), 14.0f + e);
     }
-    dl->AddRectFilled(p0, p1, ui::withAlpha(IM_COL32(20, 27, 40, 255), 0.97f * alpha), 14.0f);
+    dl->AddRectFilled(p0, p1, ui::withAlpha(ui::color::ModalPanel, 0.97f * alpha), 14.0f);
     dl->AddRect(p0, p1, ui::withAlpha(IM_COL32(255, 255, 255, 255), 0.08f * alpha), 14.0f, 0, 1.0f);
     dl->AddCircleFilled(ImVec2(p0.x + 18.0f, p0.y + 21.0f), 3.5f, ui::withAlpha(toast_accent, alpha));
     ui::textMid(dl, fonts, ui::type::BodySmall, p0.x + 30.0f, p0.y + 21.0f, ui::withAlpha(ui::color::RailText, alpha), message);

@@ -36,7 +36,7 @@ void AppImpl::drawFontOverlay(ImVec2 display, double now)
         | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground;
     ImGui::Begin("##font_scrim", nullptr, scrim_flags);
     ImDrawList* scrim_dl = ImGui::GetWindowDrawList();
-    scrim_dl->AddRectFilled(ImVec2(0, 0), display, IM_COL32(7, 11, 18, 168));
+    scrim_dl->AddRectFilled(ImVec2(0, 0), display, ui::color::Scrim);
     const ui::ButtonState scrim_state = ui::hitButton("##font_scrim_click", ImVec2(0, 0), display, true);
     ImGui::End();
     ImGui::PopStyleColor();
@@ -145,7 +145,7 @@ void AppImpl::drawFontSlots(ImDrawList* dl, ImVec2 card_min, ImVec2 card_max, do
         ? font_dialog_error
         : "多字重家族自动匹配粗体；单字重由 FreeType 合成粗体。";
     ui::textMid(dl, fonts, ui::type::Caption, inner_x, notice_y,
-                has_error ? ui::color::Danger : ui::color::ModalMuted,
+                has_error ? ui::color::DangerOnDark : ui::color::ModalMuted,
                 ui::ellipsize(fonts, ui::type::Caption, notice, inner_w));
 
     const float divider_y = card_min.y + 424.0f;

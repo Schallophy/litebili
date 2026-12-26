@@ -213,7 +213,7 @@ void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top
 
 void AppImpl::drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, float rounding) const
 {
-    dl->AddRectFilled(p0, p1, ui::color::Line, rounding);
+    dl->AddRectFilled(p0, p1, ui::color::Placeholder, rounding);
 }
 
 void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_index, ImVec2 pos, float card_width,
@@ -290,7 +290,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
             const std::string short_title = ui::ellipsize(fonts, ui::type::BodySmall, video.title, 260.0f);
             showToast("已在浏览器打开：" + short_title, ui::color::Cyan);
         } else {
-            showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::Pink);
+            showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::DangerOnDark);
         }
     }
 }
@@ -306,8 +306,8 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
     const float card_h = cover_h + kCardTextBlockHeight;
 
     const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now) * 3.0f);
-    const ImU32 cover = mixColor(IM_COL32(219, 227, 237, 255), IM_COL32(229, 235, 243, 255), pulse);
-    const ImU32 bar = mixColor(IM_COL32(212, 221, 232, 255), IM_COL32(224, 231, 240, 255), pulse);
+    const ImU32 cover = mixColor(IM_COL32(219, 228, 239, 255), IM_COL32(230, 237, 246, 255), pulse);
+    const ImU32 bar = mixColor(IM_COL32(213, 223, 235, 255), IM_COL32(226, 234, 244, 255), pulse);
     const ImU32 bar_soft = ui::withAlpha(bar, 0.72f);
 
     for (size_t slot = 0; slot < kBatchSize; ++slot) {
@@ -336,8 +336,8 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
     dl->AddRect(ImVec2(px, py), ImVec2(px + panel_w, py + panel_h), ui::color::Line, 22.0f, 0, 1.0f);
 
     const float cx = px + panel_w * 0.5f;
-    dl->AddCircleFilled(ImVec2(cx, py + 56.0f), 27.0f, ui::color::PinkSoft);
-    ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::PinkDeep);
+    dl->AddCircleFilled(ImVec2(cx, py + 56.0f), 27.0f, ui::color::DangerSoft);
+    ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::Danger);
 
     const std::string title = active_kind == FeedKind::Recommend ? "首页加载失败" : "热门加载失败";
     ui::textCenter(dl, fonts, ui::type::SectionTitle, ImVec2(cx, py + 108.0f), ui::color::Ink, title);

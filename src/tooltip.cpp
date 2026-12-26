@@ -121,7 +121,7 @@ void drawTooltip(const ui::Fonts& fonts, ImDrawList* dl, const Candidate& candid
                           ImVec2(p1.x + expand, p1.y + expand + 2.5f),
                           IM_COL32(4, 9, 18, 7), kRadius + expand);
     }
-    dl->AddRectFilled(p0, p1, IM_COL32(20, 27, 40, 251), kRadius);
+    dl->AddRectFilled(p0, p1, ui::withAlpha(ui::color::ModalPanel, 0.985f), kRadius);
     dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 30), kRadius, 0, 1.0f);
 
     const float content_left = p0.x + kPaddingX;

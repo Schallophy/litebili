@@ -21,7 +21,7 @@ bool AppImpl::drawQrCode(ImDrawList* dl, ImVec2 box_min, float box_size, const s
         const float used = static_cast<float>(cell * total);
         const ImVec2 origin(std::floor(box_min.x + (box_size - used) * 0.5f),
                             std::floor(box_min.y + (box_size - used) * 0.5f));
-        const ImU32 ink = ui::withAlpha(IM_COL32(17, 23, 34, 255), alpha);
+        const ImU32 ink = ui::withAlpha(ui::color::RailBg, alpha);
         const float module = static_cast<float>(cell);
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
@@ -53,7 +53,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground;
     ImGui::Begin("##login_scrim", nullptr, scrim_flags);
     ImDrawList* scrim_dl = ImGui::GetWindowDrawList();
-    scrim_dl->AddRectFilled(ImVec2(0, 0), display, IM_COL32(7, 11, 18, 168));
+    scrim_dl->AddRectFilled(ImVec2(0, 0), display, ui::color::Scrim);
     const ui::ButtonState scrim_state = ui::hitButton("##login_scrim_click", ImVec2(0, 0), display, true);
     ImGui::End();
     ImGui::PopStyleColor();
@@ -129,8 +129,8 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
                            "正在生成二维码");
         } else {
-            dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::PinkSoft);
-            ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::PinkDeep);
+            dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::DangerSoft);
+            ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::Danger);
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
                            "二维码不可用");
         }
@@ -191,7 +191,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
                        ui::color::Muted, sub_lines[i]);
     }
 
-    ui::textCenter(dl, fonts, ui::type::Footnote, ImVec2(qr_center_x, card_max.y - 27.0f), ui::color::Subtle,
+    ui::textCenter(dl, fonts, ui::type::Footnote, ImVec2(qr_center_x, card_max.y - 27.0f), ui::color::Muted,
                    "会话只保存在这台 Mac 上");
 
     // 右侧深色面板
