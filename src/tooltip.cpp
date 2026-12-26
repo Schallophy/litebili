@@ -119,7 +119,7 @@ void drawTooltip(const ui::Fonts& fonts, ImDrawList* dl, const Candidate& candid
         const float expand = static_cast<float>(layer) * 1.6f;
         dl->AddRectFilled(ImVec2(p0.x - expand, p0.y - expand + 2.5f),
                           ImVec2(p1.x + expand, p1.y + expand + 2.5f),
-                          IM_COL32(4, 9, 18, 7), kRadius + expand);
+                          IM_COL32(0, 0, 0, 8), kRadius + expand);
     }
     dl->AddRectFilled(p0, p1, ui::withAlpha(ui::color::ModalPanel, 0.985f), kRadius);
     dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 30), kRadius, 0, 1.0f);
@@ -152,7 +152,7 @@ void drawTooltip(const ui::Fonts& fonts, ImDrawList* dl, const Candidate& candid
                 dl->AddRect(k0, k1, IM_COL32(255, 255, 255, 38), kKeyRadius, 0, 1.0f);
                 ui::textCenter(dl, fonts, ui::type::Micro,
                                ImVec2((k0.x + k1.x) * 0.5f, first_center_y),
-                               IM_COL32(232, 238, 247, 255), key.text);
+                               IM_COL32(244, 244, 246, 255), key.text);
                 key_x += key.width + kKeyGap;
             }
         }

@@ -700,7 +700,7 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     switch (spec.style) {
     case ButtonStyle::GhostLight:
         if (spec.enabled && hit.hovered)
-            bg = hit.active ? IM_COL32(218, 227, 238, 255) : IM_COL32(232, 238, 245, 255);
+            bg = hit.active ? IM_COL32(224, 224, 230, 255) : IM_COL32(238, 238, 242, 255);
         fg = spec.enabled ? color::Ink : withAlpha(color::Subtle, 0.55f);
         icon_fg = fg;
         break;
@@ -709,10 +709,10 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
             bg = withAlpha(color::Ink, 0.90f);
             fg = color::RailText;
         } else if (!spec.enabled) {
-            bg = IM_COL32(73, 89, 111, 255);
+            bg = IM_COL32(93, 93, 102, 255);
             fg = withAlpha(color::RailText, 0.78f);
         } else if (hit.active) {
-            bg = IM_COL32(10, 15, 25, 255);
+            bg = IM_COL32(13, 13, 15, 255);
             fg = color::RailText;
         } else if (hit.hovered) {
             bg = color::RailCardHover;

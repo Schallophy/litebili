@@ -102,7 +102,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     const float qr_card_size = 258.0f;
     const ImVec2 q0(card_min.x + (left_w - qr_card_size) * 0.5f, card_min.y + 46.0f);
     const ImVec2 q1(q0.x + qr_card_size, q0.y + qr_card_size);
-    dl->AddRectFilled(ImVec2(q0.x + 1.0f, q0.y + 5.0f), ImVec2(q1.x + 1.0f, q1.y + 5.0f), IM_COL32(18, 28, 44, 18), 21.0f);
+    dl->AddRectFilled(ImVec2(q0.x + 1.0f, q0.y + 5.0f), ImVec2(q1.x + 1.0f, q1.y + 5.0f), IM_COL32(0, 0, 0, 22), 21.0f);
     dl->AddRectFilled(q0, q1, ui::color::Surface, 21.0f);
     dl->AddRect(q0, q1, ui::color::Line, 21.0f, 0, 1.0f);
     const float qr_inner = 228.0f;
@@ -214,13 +214,13 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         dl->AddCircle(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.7f) : IM_COL32(255, 255, 255, 26), 28, 1.0f);
         ui::textCenter(dl, fonts, ui::type::BadgeStrong, circle_center, i == 0 ? ui::color::Cyan : ui::color::ModalMuted,
                        std::to_string(i + 1));
-        ui::textMid(dl, fonts, ui::type::Body, right_x + 36.0f, circle_center.y, IM_COL32(231, 236, 244, 255), steps[i]);
+        ui::textMid(dl, fonts, ui::type::Body, right_x + 36.0f, circle_center.y, ui::color::RailText, steps[i]);
     }
 
     // 分隔线与登录说明
     dl->AddLine(ImVec2(right_x, card_min.y + 326.0f), ImVec2(card_min.x + card_w - 42.0f, card_min.y + 326.0f),
                 IM_COL32(255, 255, 255, 22), 1.0f);
-    ui::textMid(dl, fonts, ui::type::BodySmall, right_x, card_min.y + 357.0f, IM_COL32(218, 226, 238, 255),
+    ui::textMid(dl, fonts, ui::type::BodySmall, right_x, card_min.y + 357.0f, ui::color::RailMuted,
                 "登录后，推荐会更贴近你的兴趣。");
     ui::textMid(dl, fonts, ui::type::Caption, right_x, card_min.y + 381.0f, ui::color::ModalMuted,
                 "不会读取或保存你的密码。");

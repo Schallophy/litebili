@@ -47,27 +47,27 @@ struct Fonts {
 
 Fonts loadFonts(const FontPreferences& preferences);
 
-// 调色板：午夜蓝侧栏 + 雾白画布 + 天青 / 桃粉两枚强调色。
-// 大色块保持低饱和中性；天青负责导航与进度，桃粉负责账号与主操作，语义色只在状态上使用。
+// 调色板：中性石墨深色 + 雾白画布 + 天青 / 桃粉两枚强调色。
+// 深色表面只用中性灰阶，不混入蓝绿等色相；天青负责导航与进度，桃粉负责账号与主操作，语义色只用于状态。
 namespace color {
-inline const ImU32 RailBg = IM_COL32(14, 22, 36, 255);
-inline const ImU32 RailCard = IM_COL32(24, 34, 53, 255);
-inline const ImU32 RailCardHover = IM_COL32(34, 48, 71, 255);
-inline const ImU32 RailBorder = IM_COL32(44, 61, 85, 255);
-inline const ImU32 RailText = IM_COL32(247, 249, 252, 255);
-inline const ImU32 RailMuted = IM_COL32(152, 167, 189, 255);
-inline const ImU32 RailSubtle = IM_COL32(104, 121, 146, 255);
+inline const ImU32 RailBg = IM_COL32(21, 21, 22, 255);
+inline const ImU32 RailCard = IM_COL32(30, 30, 33, 255);
+inline const ImU32 RailCardHover = IM_COL32(42, 42, 47, 255);
+inline const ImU32 RailBorder = IM_COL32(54, 54, 59, 255);
+inline const ImU32 RailText = IM_COL32(250, 250, 250, 255);
+inline const ImU32 RailMuted = IM_COL32(166, 166, 174, 255);
+inline const ImU32 RailSubtle = IM_COL32(121, 121, 129, 255);
 
-inline const ImU32 Canvas = IM_COL32(242, 245, 248, 255);
+inline const ImU32 Canvas = IM_COL32(243, 244, 246, 255);
 inline const ImU32 Surface = IM_COL32(255, 255, 255, 255);
-inline const ImU32 SurfaceAlt = IM_COL32(248, 250, 252, 255);
-inline const ImU32 Ink = IM_COL32(18, 26, 40, 255);
-inline const ImU32 Text = IM_COL32(36, 48, 66, 255);
-inline const ImU32 Muted = IM_COL32(95, 111, 134, 255);
-inline const ImU32 Subtle = IM_COL32(139, 154, 170, 255);
-inline const ImU32 Line = IM_COL32(227, 233, 240, 255);
-inline const ImU32 LineStrong = IM_COL32(203, 213, 225, 255);
-inline const ImU32 Placeholder = IM_COL32(217, 226, 237, 255);
+inline const ImU32 SurfaceAlt = IM_COL32(249, 250, 251, 255);
+inline const ImU32 Ink = IM_COL32(24, 24, 27, 255);
+inline const ImU32 Text = IM_COL32(39, 39, 42, 255);
+inline const ImU32 Muted = IM_COL32(98, 98, 108, 255);
+inline const ImU32 Subtle = IM_COL32(142, 142, 153, 255);
+inline const ImU32 Line = IM_COL32(228, 228, 233, 255);
+inline const ImU32 LineStrong = IM_COL32(209, 209, 217, 255);
+inline const ImU32 Placeholder = IM_COL32(218, 218, 225, 255);
 
 inline const ImU32 Cyan = IM_COL32(14, 165, 233, 255);
 inline const ImU32 CyanDeep = IM_COL32(3, 105, 161, 255);
@@ -81,10 +81,10 @@ inline const ImU32 Danger = IM_COL32(217, 45, 32, 255);
 inline const ImU32 DangerOnDark = IM_COL32(248, 113, 113, 255);
 inline const ImU32 DangerSoft = IM_COL32(254, 236, 235, 255);
 
-inline const ImU32 ModalPanel = IM_COL32(19, 27, 42, 255);
-inline const ImU32 ModalPanelAlt = IM_COL32(28, 39, 57, 255);
-inline const ImU32 ModalMuted = IM_COL32(155, 170, 191, 255);
-inline const ImU32 Scrim = IM_COL32(5, 10, 19, 172);
+inline const ImU32 ModalPanel = IM_COL32(27, 27, 30, 255);
+inline const ImU32 ModalPanelAlt = IM_COL32(39, 39, 43, 255);
+inline const ImU32 ModalMuted = IM_COL32(169, 169, 178, 255);
+inline const ImU32 Scrim = IM_COL32(8, 8, 10, 172);
 } // namespace color
 
 inline ImU32 withAlpha(ImU32 color, float alpha)

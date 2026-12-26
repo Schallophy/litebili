@@ -107,7 +107,7 @@ tickLogin()  （每 ~2s，单飞）
   - 字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用同一份映射；同一 TTC 的正文 / 粗体 face 共享映射，`ImFontConfig::FontDataOwnedByAtlas=false`，避免把几十 MB 的字体文件复制进堆内存。映射由 `Fonts::font_files` 保持存活，字体重新加载完成后释放旧映射。
   - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
-- **配色**：`ui::color` 是唯一调色板。午夜蓝侧栏（`#0E1624`）+ 雾白画布（`#F2F5F8`）+ 白卡片；天青（`#0EA5E9`）用于导航焦点与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。中性面保持低饱和，错误状态独立使用语义红：浅底 `Danger`（`#D92D20`），深色面板 / Toast 光点用 `DangerOnDark`（`#F87171`），避免与桃粉强调色混淆。遮罩、弹窗、Toast 与 Tooltip 共用 `Scrim` / `ModalPanel` 色值。
+- **配色**：`ui::color` 是唯一调色板。深色表面全部使用中性石墨灰（侧栏 `#151516`、卡片 `#1E1E21`、弹窗 `#1B1B1E`），不混入蓝绿等色相；雾白画布（`#F3F4F6`）+ 白卡片。天青（`#0EA5E9`）用于导航焦点与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。错误状态独立使用语义红：浅底 `Danger`（`#D92D20`），深色面板 / Toast 光点用 `DangerOnDark`（`#F87171`）。遮罩、Toast、Tooltip、卡片角标与滚动占位都使用同一组中性 token。
 - **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
 - **图标**：界面图标来自随包的 Lucide 字体 `assets/fonts/lucide/lucide.woff2`（`lucide-static@1.96.0`，ISC，许可证在 `assets/fonts/lucide/LICENSE`）。CMake 把字体与许可证拷进应用包 `Contents/Resources/`，`platform::resourcePath()` 定位，`FontFile` 以只读 `mmap` 打开。
   - `loadFonts()` 将 Lucide 加载为独立的 `Fonts::icons`，不合并进正文 / 粗体字体，也不改变 `io.FontDefault`。正文字体与自定义字体逻辑不受影响。

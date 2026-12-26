@@ -336,7 +336,7 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     window.title = @"LiteBili";
     window.titleVisibility = NSWindowTitleHidden;
     window.titlebarAppearsTransparent = YES;
-    window.backgroundColor = [NSColor colorWithSRGBRed:17.0 / 255.0 green:23.0 / 255.0 blue:34.0 / 255.0 alpha:1.0];
+    window.backgroundColor = [NSColor colorWithSRGBRed:21.0 / 255.0 green:21.0 / 255.0 blue:22.0 / 255.0 alpha:1.0];
     window.movableByWindowBackground = NO;
     window.acceptsMouseMovedEvents = YES;
     [window setMinSize:NSMakeSize(1060.0, 680.0)];
@@ -364,7 +364,7 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     MTLRenderPassDescriptor* render_pass = [MTLRenderPassDescriptor renderPassDescriptor];
     render_pass.colorAttachments[0].loadAction = MTLLoadActionClear;
     render_pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    render_pass.colorAttachments[0].clearColor = MTLClearColorMake(17.0 / 255.0, 23.0 / 255.0, 34.0 / 255.0, 1.0);
+    render_pass.colorAttachments[0].clearColor = MTLClearColorMake(21.0 / 255.0, 21.0 / 255.0, 22.0 / 255.0, 1.0);
 
     context.window = window;
     context.view = view;

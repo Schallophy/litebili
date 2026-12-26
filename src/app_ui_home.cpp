@@ -243,7 +243,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
         const std::string reason = ui::ellipsize(fonts, ui::type::Badge, video.reason, 92.0f);
         const float reason_w = ui::measureWidth(fonts, ui::type::Badge, reason) + 14.0f;
         const ImVec2 r0(p0.x + 8.0f, p0.y + 8.0f);
-        dl->AddRectFilled(r0, ImVec2(r0.x + reason_w, r0.y + 22.0f), IM_COL32(10, 14, 22, 186), 7.0f);
+        dl->AddRectFilled(r0, ImVec2(r0.x + reason_w, r0.y + 22.0f), IM_COL32(17, 17, 19, 190), 7.0f);
         ui::textMid(dl, fonts, ui::type::Badge, r0.x + 7.0f, r0.y + 11.0f, ui::color::RailText, reason);
     }
 
@@ -252,7 +252,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
         const std::string duration = formatDuration(video.duration_seconds);
         const float duration_w = ui::measureWidth(fonts, ui::type::BadgeStrong, duration) + 14.0f;
         const ImVec2 d0(p1.x - 8.0f - duration_w, p1.y - 29.0f);
-        dl->AddRectFilled(d0, ImVec2(d0.x + duration_w, d0.y + 21.0f), IM_COL32(10, 14, 22, 204), 7.0f);
+        dl->AddRectFilled(d0, ImVec2(d0.x + duration_w, d0.y + 21.0f), IM_COL32(17, 17, 19, 204), 7.0f);
         ui::textMid(dl, fonts, ui::type::BadgeStrong, d0.x + 7.0f, d0.y + 10.5f, ui::color::RailText, duration);
     }
 
@@ -306,8 +306,8 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
     const float card_h = cover_h + kCardTextBlockHeight;
 
     const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now) * 3.0f);
-    const ImU32 cover = mixColor(IM_COL32(219, 228, 239, 255), IM_COL32(230, 237, 246, 255), pulse);
-    const ImU32 bar = mixColor(IM_COL32(213, 223, 235, 255), IM_COL32(226, 234, 244, 255), pulse);
+    const ImU32 cover = mixColor(IM_COL32(222, 224, 229, 255), IM_COL32(233, 234, 238, 255), pulse);
+    const ImU32 bar = mixColor(IM_COL32(216, 218, 224, 255), IM_COL32(228, 230, 235, 255), pulse);
     const ImU32 bar_soft = ui::withAlpha(bar, 0.72f);
 
     for (size_t slot = 0; slot < kBatchSize; ++slot) {
