@@ -18,8 +18,8 @@
 - **扫码登录**：B 站官方二维码接口；轮询扫码 / 已扫码待确认 / 过期；成功后读取账号信息。
 - **会话保存**：登录 Cookie 只保存在本机 `~/Library/Application Support/litebili/session.json`（目录 `0700`、文件 `0600`），可退出登录清除。
 - **浏览体验**：封面始终按 16:9 完整显示，窗口高度不足时网格可纵向滚动；封面与头像在后台下载并解码，UI 线程只上传 Metal 纹理；点击视频卡片在默认浏览器打开视频页。
-- **设置页**：侧栏只保留内容导航与底部“设置”，外观、账号状态和字体入口收进设置页。可在设置页切换跟随系统 / 浅色 / 深色，扫码登录 / 退出登录，或选择正文与粗体字体。
-- **自定义字体**：设置页的“选择字体”从本机选择字体文件（TTF / OTF / TTC / OTC）。多家族文件只需选一次字体家族，应用会自动匹配家族内的常规与粗体字重；单字重字体由 FreeType 合成粗体。界面文字由 FreeType 栅格化，自定义字体缺少的中文字形自动用苹方补齐；设置保存在本机并在下次启动时恢复。
+- **设置页**：侧栏只保留内容导航与底部“设置”，外观、账号状态和字体入口收进设置页。可在设置页切换跟随系统 / 浅色 / 深色，扫码登录 / 退出登录，或修改正文字体。
+- **字体输入与切换**：字体行只显示当前字体家族名；右侧输入字体名即可筛选本机字体，候选列表支持鼠标点击、滚轮 / 触控板滚动、方向键与 Enter。选择后自动匹配家族内的常规与粗体字重，单字重由 FreeType 合成粗体；自定义字体缺少的中文字形自动用苹方补齐，设置保存在本机并在下次启动时恢复。
 
 应用内播放、搜索、动态、收藏、评论、私信等不在第一版范围内。
 
@@ -84,7 +84,7 @@ src/
   app_ui_chrome.cpp        根窗口、侧栏、头像、Toast
   app_ui_home.cpp          首页排版、批次导航条、卡片网格、错误态
   app_ui_login.cpp         登录弹窗与二维码绘制
-  app_ui_fonts.cpp         自定义字体弹窗：当前字体与字体家族列表
+  app_ui_fonts.cpp         字体文件选择弹窗（本地检查入口）：当前字体与字体家族列表
   app_ui_settings.cpp      设置页：账号状态、登录 / 退出与字体入口
   ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、动态调色板 token、Lucide 图标、Button 组件
   theme.cpp                浅色 / 深色两套调色板与运行时切换
@@ -102,7 +102,7 @@ src/
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
   main.mm                  原生 AppKit + Metal 窗口、输入与渲染循环
-assets/                    AppIcon.icon / Assets.car / AppIcon.icns、透明 BrandMark、Lucide 图标字体与许可证
+assets/                    AppIcon.icon / Assets.car / AppIcon.icns、双主题透明 BrandMark、Lucide 图标字体与许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
   test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好 / 外观设置存储、字体枚举、Tooltip 定位与时序
@@ -118,7 +118,7 @@ third_party/               随仓库的第三方源码与许可证
 python3 scripts/generate_icon.py
 ```
 
-脚本需要 Pillow 和 Xcode：用 `iconutil` 生成兼容旧系统的 `AppIcon.icns`，用 `actool` 把 `assets/AppIcon.icon` 编译为 macOS 26+ 使用的 `Assets.car`（`CFBundleIconName = AppIcon`），同时输出 `AppIcon-1024.png`、透明 `BrandMark.png` 与侧栏透明图层。新格式由系统提供 squircle 外形与玻璃边缘，不再出现旧式 `.icns` 被套灰色底板的问题。
+脚本需要 Pillow 和 Xcode：用 `iconutil` 生成兼容旧系统的 `AppIcon.icns`，用 `actool` 把 `assets/AppIcon.icon` 编译为 macOS 26+ 使用的 `Assets.car`（`CFBundleIconName = AppIcon`），同时输出 `AppIcon-1024.png`、深 / 浅侧栏使用的透明 `BrandMark.png` / `BrandMark-OnLight.png` 与侧栏透明图层。新格式由系统提供 squircle 外形与玻璃边缘，不再出现旧式 `.icns` 被套灰色底板的问题。
 
 ## 数据与隐私
 

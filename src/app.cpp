@@ -62,24 +62,30 @@ FeedSession& AppImpl::activeSession()
 
 void AppImpl::loadBrandMark()
 {
-    // 侧栏品牌图形是随包的透明 PNG：启动时一次性解码并上传为纹理，不经过网络。
-    const std::string path = platform::resourcePath("BrandMark.png");
-    if (path.empty() || textures.contains(kBrandMarkTexture))
-        return;
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-        return;
-    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    DecodedImage decoded;
-    if (!decodeImageRgba(bytes, 256, decoded, true))
-        return;
-    ImageResult image;
-    image.key = kBrandMarkTexture;
-    image.width = decoded.width;
-    image.height = decoded.height;
-    image.rgba = std::move(decoded.rgba);
-    image.ok = true;
-    textures.upload(image);
+    // 侧栏品牌图形是随包的透明 PNG：浅色主题用深色字形，深色主题用亮色字形。
+    const auto upload = [&](const char* filename, const char* texture_key) {
+        if (textures.contains(texture_key))
+            return;
+        const std::string path = platform::resourcePath(filename);
+        if (path.empty())
+            return;
+        std::ifstream file(path, std::ios::binary);
+        if (!file)
+            return;
+        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        DecodedImage decoded;
+        if (!decodeImageRgba(bytes, 256, decoded, true))
+            return;
+        ImageResult image;
+        image.key = texture_key;
+        image.width = decoded.width;
+        image.height = decoded.height;
+        image.rgba = std::move(decoded.rgba);
+        image.ok = true;
+        textures.upload(image);
+    };
+    upload("BrandMark.png", kBrandMarkTexture);
+    upload("BrandMark-OnLight.png", kBrandMarkOnLightTexture);
 }
 
 void AppImpl::ensureImage(const std::string& url, int max_size)

@@ -128,11 +128,6 @@ void renderNativeFrame(NativeContext* context);
     return YES;
 }
 
-- (BOOL)acceptsFirstResponder
-{
-    return YES;
-}
-
 - (void)displayLayer:(CALayer*)layer
 {
     (void)layer;
@@ -154,7 +149,7 @@ void renderNativeFrame(NativeContext* context);
         }
         return;
     }
-    [super mouseDown:event];
+    // 鼠标输入由 ImGui_ImplOSX 的本地事件监听处理；不调用 super，避免原生视图抢走键盘焦点。
 }
 
 - (void)setFrameSize:(NSSize)newSize

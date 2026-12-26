@@ -304,6 +304,16 @@ Fonts loadFonts(const FontPreferences& preferences)
         const FontFileInfo info = inspectFontFile(path, 128);
         return fontFaceDisplayLabel(info, face, info.error.empty() ? fallback : filenameOf(path));
     };
+    auto familyFor = [&](const std::string& path, int face, const std::string& fallback) {
+        if (path.empty())
+            return fallback;
+        const FontFileInfo info = inspectFontFile(path, 128);
+        for (const FontFaceInfo& item : info.faces) {
+            if (item.index == face && !item.family.empty())
+                return item.family;
+        }
+        return fallback;
+    };
 
     // 自定义字体缺失字形时的中文兜底。
     const std::string cjk_fallback_path = has_pingfang ? pingfang_path
@@ -339,6 +349,7 @@ Fonts loadFonts(const FontPreferences& preferences)
                     + (resolved.regular_style.empty() ? "" : " " + resolved.regular_style);
                 fonts.bold_label = resolved.family
                     + (resolved.bold_style.empty() ? "" : " " + resolved.bold_style);
+                fonts.family_label = resolved.family;
             }
         }
         if (!custom_ok)
@@ -350,6 +361,7 @@ Fonts loadFonts(const FontPreferences& preferences)
         fonts.bold = default_bold;
         fonts.regular_label = labelFor(default_regular_path, default_regular_face, "系统默认 · Regular");
         fonts.bold_label = labelFor(default_bold_path, default_bold_face, "系统默认 · Semibold");
+        fonts.family_label = familyFor(default_regular_path, default_regular_face, "系统默认");
     }
     if (custom_failed)
         fonts.notice = "自定义字体不可用，已使用默认字体";

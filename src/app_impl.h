@@ -29,6 +29,7 @@ inline constexpr float kRailWidth = 212.0f;
 inline constexpr double kPollIntervalSeconds = 2.0;
 inline constexpr double kToastSeconds = 3.4;
 inline constexpr const char* kBrandMarkTexture = "asset:BrandMark.png";
+inline constexpr const char* kBrandMarkOnLightTexture = "asset:BrandMark-OnLight.png";
 
 inline int64_t unixNow()
 {
@@ -204,6 +205,8 @@ struct AppImpl {
     void resetFontDraft();
     void refreshFontDraftLabels();
     void applyFontDraft();
+    void applyFontFamilyName(const std::string& family);
+    void resetFontFamily();
     bool takeFontReload(FontPreferences& out);
     void applyFonts(const ui::Fonts& new_fonts);
 
@@ -298,6 +301,16 @@ struct AppImpl {
     std::vector<FontFamilyInfo> pending_font_families;
     int pending_font_family_index = -1;
     float pending_font_scroll = 0.0f;
+
+    // 设置页字体名输入与补全
+    std::vector<std::string> installed_font_families;
+    bool installed_font_families_loaded = false;
+    char font_name_input[128] = {};
+    bool font_name_was_active = false;
+    bool font_dropdown_suppressed = false;
+    int font_suggestion_highlight = 0;
+    int font_dropdown_first = 0;
+    float font_dropdown_wheel = 0.0f;
 
     // Toast
     std::string toast_message;

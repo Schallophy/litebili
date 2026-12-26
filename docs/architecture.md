@@ -64,7 +64,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 
 - 侧栏只保留品牌、`首页推荐` / `全站热门` 两个内容入口，以及底部常驻的 `设置`。账号卡片、单独的字体入口和版本号已从侧栏移除。
 - `AppImpl::settings_page` 控制主区域显示：`drawRoot()` 在首页与 `drawSettings()` 之间切换。点击顶部内容入口会退出设置页并切换到对应信息流；设置页不响应 `⌘R` / `⌘←` / `⌘→` 的批次快捷键。
-- `app_ui_settings.cpp` 绘制设置页：白色圆角面板内分两行。账号行显示未登录引导，或头像、用户名、验证状态与等级；按钮分别调用已有的 `openLogin()` 与 `logout()`。字体行显示当前正文 / 粗体标签，按钮调用已有的 `openFontDialog()`。
+- `app_ui_settings.cpp` 绘制设置页：圆角面板内分三行。外观行控制跟随系统 / 浅色 / 深色；账号行显示未登录引导，或头像、用户名、验证状态与等级，按钮分别调用 `openLogin()` 与 `logout()`；字体行只显示当前字体家族名，右侧输入框用于按字体名搜索并应用字体。
 - 登录与字体仍复用原有覆盖层，不新增第二套弹窗或状态；设置页只作为入口与状态展示。
 
 ## 登录流程
@@ -98,16 +98,14 @@ tickLogin()  （每 ~2s，单飞）
 - **默认字体**：通过 CoreText 按字体名定位系统 `PingFang SC`，使用 Regular / Semibold 两个字重；不依赖固定 AssetsV2 路径。若系统缺少苹方，加载器退回冬青黑体，保证界面可用。
 - **语义光学字号**：页面只使用 `ui::type::*` token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
 - **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
-- **自定义字体**：
-  - 侧栏底部“设置”进入设置页，字体行打开自定义字体弹窗，用户只选择一个字体家族；正文与粗体字重由应用自动解析。
-  - 文件选择使用系统 `NSOpenPanel`，只接受 TTF / OTF / TTC / OTC。`font_catalog` 用 FreeType 枚举文件内具有 Unicode 字符映射的 face，按家族分组。单家族文件直接选中；多家族文件进入家族选择页。
-  - 每个家族内自动挑选常规与粗体 face；若家族只有常规字重（或仅斜体变体），则用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好文件只保存 `path` 与 `family`。
-  - 应用设置时写入 `font-settings.json`，主循环在下一帧前调用 `ui::loadFonts()`：`ClearFonts()` 后加载自定义字体家族。ImGui 的字体纹理更新由 Metal 后端自动处理。
-  - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。
-  - 字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用同一份映射；同一 TTC 的正文 / 粗体 face 共享映射，`ImFontConfig::FontDataOwnedByAtlas=false`，避免把几十 MB 的字体文件复制进堆内存。映射由 `Fonts::font_files` 保持存活，字体重新加载完成后释放旧映射。
-  - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
+- **字体选择与输入**：
+  - 设置页字体行副标题只显示 `Fonts::family_label`（纯家族名，例如 `PingFang SC`）。右侧 `InputTextWithHint` 是字体名搜索框，空输入时列出全部候选，输入时按大小写不敏感的包含关系过滤。
+  - 候选来自 CoreText 的 `platform::installedFontFamilies()`（排序并过滤隐藏字体）；浮层最多显示 6 行，鼠标滚轮 / 触控板按行滚动并显示细滚动条，`↑` / `↓` 移动高亮、`Enter` 应用、`Esc` 取消、鼠标点击直接应用。浮动列表覆盖在设置面板之上，不推动布局。
+  - 选中后 `AppImpl::applyFontFamilyName()` 用 `platform::fontFilePathForFamily()` 找到字体文件，经 `font_catalog` 的 FreeType 枚举验证并解析常规 / 粗体 face；只有常规字重时使用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好写入 `font-settings.json`，主循环在帧间调用 `ui::loadFonts()` 热重载。自定义字体时显示「恢复默认」，清空偏好并恢复系统默认。
+  - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用映射，映射由 `Fonts::font_files` 保持存活。
+  - 旧的字体文件选择弹窗代码仍保留作 `LITEBILI_OPEN_FONTS` 本地检查入口，不再是设置页的默认交互。
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
-- **配色与主题**：`ui::color` 是唯一调色板，token 随主题动态更新；`theme.cpp` 保存浅色 / 深色两套色值，页面和控件只引用 token。两套主题都使用中性石墨深色，不混入蓝绿色相；天青（`#0EA5E9`）用于导航与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。浅色主题为雾白画布 + 白卡片 + 深墨字；深色主题为石墨画布 / 抬升面板 + 浅色文字，主要按钮在深色下改用天青强调。错误状态使用独立语义红；按钮 hover / pressed / disabled、骨架屏、占位、遮罩、Toast、Tooltip 都由主题 token 驱动。登录弹窗左半边使用固定的 `Paper*` 浅色 token，深色模式下二维码仍保持白底黑码可扫。
+- **配色与主题**：`ui::color` 是唯一调色板，token 随主题动态更新；`theme.cpp` 保存浅色 / 深色两套色值，页面和控件只引用 token。所有深色表面都是中性石墨灰，不混入蓝绿色相；天青（`#0EA5E9`）用于导航与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。浅色主题为浅石墨侧栏 + 雾白画布 + 白卡片 + 深墨字；深色主题为深石墨侧栏 + 石墨画布 / 抬升面板 + 浅色文字，主要按钮在深色下改用天青强调。侧栏使用独立的 `Sidebar*` token 随主题变化，登录弹窗等固定深色面板继续使用 `Rail*` / `Modal*`。错误状态使用独立语义红；按钮 hover / pressed / disabled、骨架屏、占位、遮罩、Toast、Tooltip 都由主题 token 驱动。登录弹窗左半边使用固定的 `Paper*` 浅色 token，深色模式下二维码仍保持白底黑码可扫。
 - **外观模式**：`AppearanceMode { System, Light, Dark }` 保存在 `~/Library/Application Support/litebili/appearance.json`（`appearance_prefs.*`，目录 `0700`、文件 `0600`）。启动时在创建窗口前读取并调用 `platform::applyApplicationAppearance()`：Light / Dark 设置 `NSApp.appearance` 为 Aqua / DarkAqua，System 置空跟随 `effectiveAppearance`。`AppImpl::setAppearanceMode()` 立即切换并保存；System 模式下 `update()` 每帧检查系统实际外观，macOS 自动切换深浅色时界面同步刷新。设置页首行提供「跟随系统 / 浅色 / 深色」分段选择。
 - **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
 - **图标**：界面图标来自随包的 Lucide 字体 `assets/fonts/lucide/lucide.woff2`（`lucide-static@1.96.0`，ISC，许可证在 `assets/fonts/lucide/LICENSE`）。CMake 把字体与许可证拷进应用包 `Contents/Resources/`，`platform::resourcePath()` 定位，`FontFile` 以只读 `mmap` 打开。
@@ -116,9 +114,10 @@ tickLogin()  （每 ~2s，单飞）
   - `ui::spinner()` 复用 `icon()`：`rotation` 非零时，绕 `center` 旋转本次 `AddText` 新增的顶点，实现旋转刷新图标。
   - 界面图标只通过 Lucide 字体绘制，不再保留自绘矢量回退；字体或码位缺失时 `ui::icon()` 直接返回。
 - **应用图标**：同时交付两套格式。`assets/AppIcon.icon` 是 Icon Composer 源文件：纯黑全出血背景 + 透明前景图层（白色电视轮廓与粉色切角，`glass: true`）；`scripts/generate_icon.py` 调 Xcode `actool` 编译为 `assets/Assets.car`，CMake 将其与 `AppIcon.icns` 一起放进 `Contents/Resources`。`Info.plist` 同时声明 `CFBundleIconName = AppIcon`（macOS 26+ 使用，由系统生成 squircle 外形、玻璃边缘与深浅色外观）和 `CFBundleIconFile = AppIcon`（旧系统回退到传统 `.icns`）。新格式不再自己绘制圆角底或透明留白，避免被系统误判为旧图标而套灰色底板。
-- **品牌图形**：侧栏顶部只显示 `assets/BrandMark.png`，不再绘制 “LiteBili” 文字和“轻量逛 B 站”副标题。图形与 AppIcon 同源，由 `scripts/generate_icon.py` 的 `draw_icon(with_background=False)` 生成：只保留白色电视轮廓与粉色切角，裁掉空白并输出透明 RGBA，不带黑色圆角方底。
-  - CMake 把 `BrandMark.png` 拷入 `Contents/Resources/`；`AppImpl::loadBrandMark()` 启动时读取文件，调用 `decodeImageRgba(..., preserve_alpha=true)` 经 ImageIO 解码，并把 CoreGraphics 的预乘 alpha 还原为直通 RGBA 后上传到 `TextureCache`。
-  - `drawSidebar()` 用 `ImDrawList::AddImage` 按 80px 宽、`608:540` 比例绘制；背景是侧栏自身颜色，图标区域没有独立底色或黑框。
+- **品牌图形**：侧栏顶部只显示透明品牌图形，不再绘制 “LiteBili” 文字和“轻量逛 B 站”副标题。图形与 AppIcon 同源，由 `scripts/generate_icon.py` 的 `draw_icon(with_background=False)` 生成：只保留电视轮廓与粉色切角，裁掉空白并输出透明 RGBA，不带黑色圆角方底。
+  - `BrandMark.png` 是白色字形，用于深色侧栏；`BrandMark-OnLight.png` 是深墨色字形，用于浅色侧栏，粉色切角一致。CMake 把两张图都拷入 `Contents/Resources/`。
+  - `AppImpl::loadBrandMark()` 启动时读取并上传两张纹理：`decodeImageRgba(..., preserve_alpha=true)` 经 ImageIO 解码，把 CoreGraphics 的预乘 alpha 还原为直通 RGBA 后进入 `TextureCache`。
+  - `drawSidebar()` 根据 `ui::currentTheme()` 选用对应纹理，用 `ImDrawList::AddImage` 按 80px 宽、`608:540` 比例绘制；背景是侧栏主题色，图标区域没有独立底色或黑框。
 - **Tooltip**：
   - `ButtonSpec::tooltip` 是结构化 `TooltipSpec`：`label` 主文案、`shortcut` 快捷键、`detail` 说明行、可选 `icon`。`shortcut` 用空格分隔多个键帽（如 `"⌘ ←"`），`Esc` 这类单词按键单独成一枚键帽。
   - `ui::button()` 在命中测试后向 `ui::tooltip::submit()` 提交候选；`AppImpl::update()` 每帧先 `beginFrame()`，根界面与弹窗绘制完后、Toast 之前，在 Foreground draw list 上 `draw()` 至多一个提示。不创建 ImGui 窗口，不参与命中测试，不拦截鼠标或滚动。

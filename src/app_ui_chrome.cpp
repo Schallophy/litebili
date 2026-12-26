@@ -36,10 +36,11 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
 {
     (void)now;
     const float H = display.y;
-    dl->AddRectFilled(ImVec2(0, 0), ImVec2(kRailWidth, H), ui::color::RailBg);
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(kRailWidth, H), ui::color::SidebarBg);
 
     // 品牌：只显示透明底的 LiteBili 图形，顶部留出 macOS 红绿灯的位置。
-    const ImTextureID brand_texture = textures.get(kBrandMarkTexture);
+    const ImTextureID brand_texture = textures.get(
+        ui::currentTheme() == ui::Theme::Dark ? kBrandMarkTexture : kBrandMarkOnLightTexture);
     if (brand_texture != ImTextureID_Invalid) {
         constexpr float kBrandWidth = 80.0f;
         constexpr float kBrandAspect = 608.0f / 540.0f; // 与 BrandMark.png 的裁切尺寸一致
@@ -68,11 +69,11 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         if (active) {
             background = state.active ? mixColor(ui::color::Cyan, ui::color::OnAccent, 0.12f) : ui::color::Cyan;
         } else if (state.hovered) {
-            background = state.active ? ui::color::RailCardHover : ui::color::RailCard;
+            background = state.active ? ui::color::SidebarHover : ui::color::SidebarCard;
         }
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
-        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
+        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::SidebarText : ui::color::SidebarMuted);
         ui::icon(dl, fonts, item.icon, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground);
         ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, item.label);
         if (active) {
@@ -95,11 +96,11 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         if (active) {
             background = state.active ? mixColor(ui::color::Cyan, ui::color::OnAccent, 0.12f) : ui::color::Cyan;
         } else if (state.hovered) {
-            background = state.active ? ui::color::RailCardHover : ui::color::RailCard;
+            background = state.active ? ui::color::SidebarHover : ui::color::SidebarCard;
         }
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
-        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
+        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::SidebarText : ui::color::SidebarMuted);
         ui::icon(dl, fonts, ui::Icon::Settings, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground);
         ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, "设置");
         if (active)

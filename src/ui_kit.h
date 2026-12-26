@@ -41,6 +41,7 @@ struct Fonts {
     ImFont* icons = nullptr;   // 界面图标（Lucide 图标字体）
     std::string regular_label; // 当前生效字体（用于设置界面展示）
     std::string bold_label;
+    std::string family_label;  // 仅字体家族名，用于设置页输入框与选项
     std::string notice;        // 非空表示发生了回退，需要在界面上提示
     std::vector<std::shared_ptr<const FontFile>> font_files; // 保持字体映射存活
 };
@@ -66,6 +67,14 @@ inline ImU32 RailBorder = IM_COL32(54, 54, 59, 255);
 inline ImU32 RailText = IM_COL32(250, 250, 250, 255);
 inline ImU32 RailMuted = IM_COL32(166, 166, 174, 255);
 inline ImU32 RailSubtle = IM_COL32(121, 121, 129, 255);
+
+// 侧栏独立于深色弹窗：浅色模式使用浅石墨底 + 深色文字，深色模式使用石墨底 + 浅色文字。
+inline ImU32 SidebarBg = IM_COL32(232, 233, 236, 255);
+inline ImU32 SidebarCard = IM_COL32(244, 244, 246, 255);
+inline ImU32 SidebarHover = IM_COL32(220, 222, 228, 255);
+inline ImU32 SidebarText = IM_COL32(24, 24, 27, 255);
+inline ImU32 SidebarMuted = IM_COL32(92, 92, 102, 255);
+inline ImU32 SidebarSubtle = IM_COL32(128, 128, 139, 255);
 
 inline ImU32 Canvas = IM_COL32(243, 244, 246, 255);
 inline ImU32 Surface = IM_COL32(255, 255, 255, 255);

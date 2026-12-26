@@ -152,6 +152,42 @@ void AppImpl::applyFontDraft()
     font_reload_requested = true;
 }
 
+void AppImpl::applyFontFamilyName(const std::string& family)
+{
+    if (family.empty())
+        return;
+    const std::string path = platform::fontFilePathForFamily(family);
+    if (path.empty()) {
+        showToast("找不到字体：" + family, ui::color::DangerOnDark);
+        return;
+    }
+    const FontFileInfo info = inspectFontFile(path, 128);
+    const ResolvedFont resolved = info.error.empty()
+        ? resolveFontFamily(info, family) : ResolvedFont{};
+    if (!resolved.valid || resolved.family != family) {
+        showToast("无法使用字体：" + family, ui::color::DangerOnDark);
+        return;
+    }
+
+    FontPreferences next;
+    next.path = path;
+    next.family = resolved.family;
+    if (next == font_prefs)
+        return;
+    font_prefs = std::move(next);
+    font_save_failed = !saveFontPreferences(data_dir, font_prefs);
+    font_reload_requested = true;
+}
+
+void AppImpl::resetFontFamily()
+{
+    if (!font_prefs.hasCustom())
+        return;
+    font_prefs = {};
+    font_save_failed = !saveFontPreferences(data_dir, font_prefs);
+    font_reload_requested = true;
+}
+
 bool AppImpl::takeFontReload(FontPreferences& out)
 {
     if (!font_reload_requested)

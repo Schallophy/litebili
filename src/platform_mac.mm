@@ -5,6 +5,7 @@
 
 #include "platform.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <unistd.h>
 
@@ -136,6 +137,58 @@ bool applicationUsesDarkAppearance()
             NSAppearanceNameAqua, NSAppearanceNameDarkAqua
         ]];
         return [match isEqualToString:NSAppearanceNameDarkAqua];
+    }
+}
+
+std::vector<std::string> installedFontFamilies()
+{
+    @autoreleasepool {
+        NSArray<NSString*>* names = CFBridgingRelease(CTFontManagerCopyAvailableFontFamilyNames());
+        std::vector<std::string> families;
+        if (!names)
+            return families;
+        families.reserve(names.count);
+        for (NSString* name in names) {
+            if (name.length == 0 || [name hasPrefix:@"."])
+                continue;
+            const char* utf8 = name.UTF8String;
+            if (utf8 && *utf8)
+                families.emplace_back(utf8);
+        }
+        std::sort(families.begin(), families.end(), [](const std::string& a, const std::string& b) {
+            NSString* left = [NSString stringWithUTF8String:a.c_str()];
+            NSString* right = [NSString stringWithUTF8String:b.c_str()];
+            return [left localizedCaseInsensitiveCompare:right] == NSOrderedAscending;
+        });
+        return families;
+    }
+}
+
+std::string fontFilePathForFamily(const std::string& family)
+{
+    @autoreleasepool {
+        if (family.empty())
+            return {};
+        NSString* name = [NSString stringWithUTF8String:family.c_str()];
+        if (!name)
+            return {};
+        NSDictionary* attributes = @{(__bridge NSString*)kCTFontFamilyNameAttribute : name};
+        CTFontDescriptorRef descriptor = CTFontDescriptorCreateWithAttributes((__bridge CFDictionaryRef)attributes);
+        if (!descriptor)
+            return {};
+        CTFontRef font = CTFontCreateWithFontDescriptor(descriptor, 16.0, nullptr);
+        CFRelease(descriptor);
+        if (!font)
+            return {};
+        CFTypeRef attribute = CTFontCopyAttribute(font, kCTFontURLAttribute);
+        CFRelease(font);
+        if (!attribute)
+            return {};
+        NSURL* url = CFBridgingRelease(attribute);
+        if (![url isKindOfClass:[NSURL class]] || ![url isFileURL])
+            return {};
+        const char* utf8 = url.path.UTF8String;
+        return utf8 ? std::string(utf8) : std::string();
     }
 }
 

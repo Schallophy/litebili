@@ -3,6 +3,7 @@
 #include "appearance_prefs.h"
 
 #include <string>
+#include <vector>
 
 namespace platform {
 
@@ -28,5 +29,10 @@ std::string resourcePath(const std::string& filename);
 void applyApplicationAppearance(AppearanceMode mode);
 // 当前进程实际生效的外观是否为深色。
 bool applicationUsesDarkAppearance();
+
+// 本机可用的字体家族名（CoreText），用于设置页的字体名输入与补全。
+std::vector<std::string> installedFontFamilies();
+// 按家族名找到对应字体文件路径；找不到返回空字符串。
+std::string fontFilePathForFamily(const std::string& family);
 
 } // namespace platform

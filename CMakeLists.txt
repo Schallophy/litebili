@@ -137,8 +137,12 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/assets/Assets.car)
 endif()
 
 # 侧栏透明品牌图形随应用包分发。
-set_source_files_properties(assets/BrandMark.png PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
-target_sources(litebili PRIVATE assets/BrandMark.png)
+set(BRAND_MARK_RESOURCES
+    assets/BrandMark.png
+    assets/BrandMark-OnLight.png
+)
+set_source_files_properties(${BRAND_MARK_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+target_sources(litebili PRIVATE ${BRAND_MARK_RESOURCES})
 
 # Lucide 图标字体随应用包分发；许可证一并放入 Resources。
 set(LUCIDE_FONT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/lucide)

@@ -6,6 +6,7 @@ namespace {
 
 struct Palette {
     ImU32 RailBg, RailCard, RailCardHover, RailBorder, RailText, RailMuted, RailSubtle;
+    ImU32 SidebarBg, SidebarCard, SidebarHover, SidebarText, SidebarMuted, SidebarSubtle;
     ImU32 Canvas, Surface, SurfaceAlt, Ink, Text, Muted, Subtle, Line, LineStrong, Placeholder;
     ImU32 Cyan, CyanDeep, CyanSoft, Pink, PinkDeep, PinkHover, PinkSoft, Green, Amber;
     ImU32 Danger, DangerOnDark, DangerSoft, OnAccent;
@@ -19,6 +20,8 @@ constexpr Palette kLight = {
     IM_COL32(21, 21, 22, 255), IM_COL32(30, 30, 33, 255), IM_COL32(42, 42, 47, 255),
     IM_COL32(54, 54, 59, 255), IM_COL32(250, 250, 250, 255), IM_COL32(166, 166, 174, 255),
     IM_COL32(121, 121, 129, 255),
+    IM_COL32(232, 233, 236, 255), IM_COL32(244, 244, 246, 255), IM_COL32(220, 222, 228, 255),
+    IM_COL32(24, 24, 27, 255), IM_COL32(92, 92, 102, 255), IM_COL32(128, 128, 139, 255),
     IM_COL32(243, 244, 246, 255), IM_COL32(255, 255, 255, 255), IM_COL32(249, 250, 251, 255),
     IM_COL32(24, 24, 27, 255), IM_COL32(39, 39, 42, 255), IM_COL32(98, 98, 108, 255),
     IM_COL32(142, 142, 153, 255), IM_COL32(228, 228, 233, 255), IM_COL32(209, 209, 217, 255),
@@ -42,6 +45,8 @@ constexpr Palette kDark = {
     IM_COL32(17, 17, 18, 255), IM_COL32(27, 27, 30, 255), IM_COL32(40, 40, 45, 255),
     IM_COL32(55, 55, 61, 255), IM_COL32(250, 250, 250, 255), IM_COL32(166, 166, 174, 255),
     IM_COL32(120, 120, 128, 255),
+    IM_COL32(17, 17, 18, 255), IM_COL32(27, 27, 30, 255), IM_COL32(40, 40, 45, 255),
+    IM_COL32(250, 250, 250, 255), IM_COL32(166, 166, 174, 255), IM_COL32(120, 120, 128, 255),
     IM_COL32(23, 23, 25, 255), IM_COL32(33, 33, 36, 255), IM_COL32(28, 28, 31, 255),
     IM_COL32(244, 244, 245, 255), IM_COL32(212, 212, 216, 255), IM_COL32(154, 154, 165, 255),
     IM_COL32(114, 114, 125, 255), IM_COL32(48, 48, 54, 255), IM_COL32(61, 61, 69, 255),
@@ -73,6 +78,12 @@ void applyPalette(const Palette& palette)
     APPLY(RailText);
     APPLY(RailMuted);
     APPLY(RailSubtle);
+    APPLY(SidebarBg);
+    APPLY(SidebarCard);
+    APPLY(SidebarHover);
+    APPLY(SidebarText);
+    APPLY(SidebarMuted);
+    APPLY(SidebarSubtle);
     APPLY(Canvas);
     APPLY(Surface);
     APPLY(SurfaceAlt);

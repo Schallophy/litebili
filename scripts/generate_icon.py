@@ -21,6 +21,7 @@ SS = 2  # supersampling factor for crisp anti-aliased edges
 
 BG = (0, 0, 0, 255)
 WHITE = (248, 249, 252, 255)
+BRAND_DARK = (24, 24, 27, 255)
 PINK = (255, 122, 158, 255)
 
 # All coordinates below are on a 1024 × 1024 canvas.
@@ -67,7 +68,7 @@ def rounded_mask(rect: tuple[float, float, float, float], radius: float, fill: i
     return mask
 
 
-def draw_icon(with_background: bool = True) -> Image.Image:
+def draw_icon(with_background: bool = True, foreground: tuple[int, int, int, int] = WHITE) -> Image.Image:
     canvas_size = SIZE * SS
     icon = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
 
@@ -131,7 +132,7 @@ def draw_icon(with_background: bool = True) -> Image.Image:
         fill=0,
     )
 
-    white = Image.new("RGBA", (canvas_size, canvas_size), WHITE)
+    white = Image.new("RGBA", (canvas_size, canvas_size), foreground)
     icon.paste(white, (0, 0), frame_mask)
 
     # 3. Pink bottom-right corner: diagonal wedge intersected with the outer frame shape.
@@ -200,6 +201,11 @@ def main() -> int:
     mark_path = assets / "BrandMark.png"
     mark.crop(crop).save(mark_path)
 
+    # 浅色侧栏使用深色版本的同形图形，粉色切角保持不变。
+    mark_on_light = draw_icon(with_background=False, foreground=BRAND_DARK)
+    light_mark_path = assets / "BrandMark-OnLight.png"
+    mark_on_light.crop(crop).save(light_mark_path)
+
     temp_dir = Path(tempfile.mkdtemp(prefix="litebili-icon-"))
     iconset = temp_dir / "litebili.iconset"
     iconset.mkdir()
@@ -238,8 +244,8 @@ def main() -> int:
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
-    print(f"wrote {master_path.relative_to(root)}, assets/BrandMark.png, assets/AppIcon.icns, "
-          "assets/AppIcon.icon and assets/Assets.car")
+    print(f"wrote {master_path.relative_to(root)}, assets/BrandMark.png, assets/BrandMark-OnLight.png, "
+          "assets/AppIcon.icns, assets/AppIcon.icon and assets/Assets.car")
     return 0
 
 
