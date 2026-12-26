@@ -93,7 +93,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
 
     // 卡片底色：左浅右深
     dl->AddRectFilled(card_min, card_max, ui::color::ModalPanel, 24.0f);
-    dl->AddRectFilled(card_min, ImVec2(card_min.x + left_w, card_max.y), ui::color::SurfaceAlt, 24.0f,
+    dl->AddRectFilled(card_min, ImVec2(card_min.x + left_w, card_max.y), ui::color::PaperAlt, 24.0f,
                       ImDrawFlags_RoundCornersLeft);
     dl->AddLine(ImVec2(card_min.x + left_w, card_min.y), ImVec2(card_min.x + left_w, card_max.y),
                 ui::withAlpha(IM_COL32(255, 255, 255, 255), 0.06f), 1.0f);
@@ -103,8 +103,8 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     const ImVec2 q0(card_min.x + (left_w - qr_card_size) * 0.5f, card_min.y + 46.0f);
     const ImVec2 q1(q0.x + qr_card_size, q0.y + qr_card_size);
     dl->AddRectFilled(ImVec2(q0.x + 1.0f, q0.y + 5.0f), ImVec2(q1.x + 1.0f, q1.y + 5.0f), IM_COL32(0, 0, 0, 22), 21.0f);
-    dl->AddRectFilled(q0, q1, ui::color::Surface, 21.0f);
-    dl->AddRect(q0, q1, ui::color::Line, 21.0f, 0, 1.0f);
+    dl->AddRectFilled(q0, q1, ui::color::Paper, 21.0f);
+    dl->AddRect(q0, q1, ui::color::PaperLine, 21.0f, 0, 1.0f);
     const float qr_inner = 228.0f;
     const ImVec2 qr_box(q0.x + (qr_card_size - qr_inner) * 0.5f, q0.y + (qr_card_size - qr_inner) * 0.5f);
     const float qr_center_x = card_min.x + left_w * 0.5f;
@@ -117,7 +117,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         if (dimmed) {
             drawQrCode(dl, qr_box, qr_inner, qr_url, 0.22f);
             dl->AddRectFilled(ImVec2(q0.x + 10.0f, q0.y + 10.0f), ImVec2(q1.x - 10.0f, q1.y - 10.0f),
-                              ui::withAlpha(ui::color::Surface, 0.82f), 15.0f);
+                              ui::withAlpha(ui::color::Paper, 0.82f), 15.0f);
         } else if (qr_state == QrUiState::Waiting || qr_state == QrUiState::Scanned) {
             drawn_qr = drawQrCode(dl, qr_box, qr_inner, qr_url, 1.0f);
         }
@@ -126,12 +126,12 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         // 生成中 / 生成失败 / 二维码编码失败：白卡内显示状态图标
         if (qr_state == QrUiState::Generating || qr_state == QrUiState::Idle) {
             ui::spinner(fonts, dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Cyan, static_cast<float>(now));
-            ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
+            ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::PaperMuted,
                            "正在生成二维码");
         } else {
-            dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::DangerSoft);
-            ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::Danger);
-            ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::Muted,
+            dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::PaperDangerSoft);
+            ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::PaperDanger);
+            ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::PaperMuted,
                            "二维码不可用");
         }
     }
@@ -155,7 +155,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         const char* subtitle;
         ImU32 accent;
     };
-    QrCopy copy{"准备中", "正在连接 B 站登录服务", ui::color::Subtle};
+    QrCopy copy{"准备中", "正在连接 B 站登录服务", ui::color::PaperSubtle};
     switch (qr_state) {
     case QrUiState::Idle:
     case QrUiState::Generating:
@@ -168,16 +168,16 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         copy = {"请在手机上确认", "已扫码，确认后会自动登录", ui::color::Pink};
         break;
     case QrUiState::Expired:
-        copy = {"二维码已过期", "点击刷新二维码后重新扫码", ui::color::Danger};
+        copy = {"二维码已过期", "点击刷新二维码后重新扫码", ui::color::PaperDanger};
         break;
     case QrUiState::Failed:
-        copy = {"二维码生成失败", qr_error.empty() ? "请刷新后重试" : qr_error.c_str(), ui::color::Danger};
+        copy = {"二维码生成失败", qr_error.empty() ? "请刷新后重试" : qr_error.c_str(), ui::color::PaperDanger};
         break;
     }
     const float status_center_y = q1.y + 33.0f;
     const float title_w = ui::measureWidth(fonts, ui::type::Heading, copy.title);
     const float title_center_x = qr_center_x + 5.0f;
-    const ImU32 title_color = qr_state == QrUiState::Failed || qr_state == QrUiState::Expired ? ui::color::Danger : ui::color::Ink;
+    const ImU32 title_color = qr_state == QrUiState::Failed || qr_state == QrUiState::Expired ? ui::color::PaperDanger : ui::color::PaperInk;
     const float pulse = qr_state == QrUiState::Waiting ? (0.55f + 0.45f * (0.5f + 0.5f * std::sin(static_cast<float>(now) * 4.2f))) : 1.0f;
     const float dot_x = title_center_x - title_w * 0.5f - 11.0f;
     if (qr_state == QrUiState::Waiting)
@@ -188,10 +188,10 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     const std::vector<std::string> sub_lines = ui::wrapText(fonts, ui::type::Meta, copy.subtitle, left_w - 52.0f, 2);
     for (size_t i = 0; i < sub_lines.size(); ++i) {
         ui::textCenter(dl, fonts, ui::type::Meta, ImVec2(qr_center_x, q1.y + 57.0f + static_cast<float>(i) * 22.0f),
-                       ui::color::Muted, sub_lines[i]);
+                       ui::color::PaperMuted, sub_lines[i]);
     }
 
-    ui::textCenter(dl, fonts, ui::type::Footnote, ImVec2(qr_center_x, card_max.y - 27.0f), ui::color::Muted,
+    ui::textCenter(dl, fonts, ui::type::Footnote, ImVec2(qr_center_x, card_max.y - 27.0f), ui::color::PaperMuted,
                    "会话只保存在这台 Mac 上");
 
     // 右侧深色面板

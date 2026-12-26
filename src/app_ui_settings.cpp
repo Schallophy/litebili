@@ -19,7 +19,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
     const float available_w = std::max(0.0f, display.x - x0 - 34.0f);
     const float panel_w = std::min(kSettingsPanelWidth, available_w);
     const float panel_y = 112.0f;
-    const float panel_h = kSettingsRowHeight * 2.0f;
+    const float panel_h = kSettingsRowHeight * 3.0f;
 
     dl->AddRectFilled(ImVec2(kRailWidth, 0.0f), display, ui::color::Canvas);
     ui::text(dl, fonts, ui::type::PageTitle, ImVec2(x0, top), ui::color::Ink, "设置");
@@ -33,12 +33,77 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
     const float icon_text_gap = 16.0f;
     const float text_x = p0.x + row_pad_x + kSettingsIconSize + icon_text_gap;
     const float row_right = p1.x - row_pad_x;
-    const float divider_y = panel_y + kSettingsRowHeight;
-    dl->AddLine(ImVec2(p0.x + row_pad_x, divider_y), ImVec2(row_right, divider_y), ui::color::Line, 1.0f);
+    for (int i = 1; i < 3; ++i) {
+        const float divider_y = panel_y + kSettingsRowHeight * static_cast<float>(i);
+        dl->AddLine(ImVec2(p0.x + row_pad_x, divider_y), ImVec2(row_right, divider_y), ui::color::Line, 1.0f);
+    }
+
+    // 外观
+    {
+        const float row_y = panel_y;
+        const float center_y = row_y + kSettingsRowHeight * 0.5f;
+        const ImVec2 badge0(p0.x + row_pad_x, center_y - kSettingsIconSize * 0.5f);
+        const ImVec2 badge_center(badge0.x + kSettingsIconSize * 0.5f, center_y);
+        dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize), ui::color::Line, 12.0f);
+        ui::icon(dl, fonts, ui::Icon::Appearance, badge_center, 20.0f, ui::color::Ink);
+
+        struct AppearanceOption {
+            const char* label;
+            AppearanceMode mode;
+            const char* id;
+        };
+        const AppearanceOption options[] = {
+            {"跟随系统", AppearanceMode::System, "##theme_system"},
+            {"浅色", AppearanceMode::Light, "##theme_light"},
+            {"深色", AppearanceMode::Dark, "##theme_dark"},
+        };
+        constexpr float kTrackPad = 3.0f;
+        constexpr float kTrackGap = 2.0f;
+        constexpr float kSegmentHeight = 34.0f;
+        float widths[3] = {};
+        float segments_width = 0.0f;
+        for (size_t i = 0; i < 3; ++i) {
+            widths[i] = std::max(72.0f, ui::measureWidth(fonts, ui::type::ButtonSmall, options[i].label) + 32.0f);
+            segments_width += widths[i];
+        }
+        segments_width += kTrackGap * 2.0f;
+        const float track_w = segments_width + kTrackPad * 2.0f;
+        const float track_h = kSegmentHeight + kTrackPad * 2.0f;
+        const ImVec2 track0(row_right - track_w, center_y - track_h * 0.5f);
+        const ImVec2 track1(track0.x + track_w, track0.y + track_h);
+        dl->AddRectFilled(track0, track1, ui::color::SurfaceAlt, 12.0f);
+        dl->AddRect(track0, track1, ui::color::Line, 12.0f, 0, 1.0f);
+
+        float segment_x = track0.x + kTrackPad;
+        for (size_t i = 0; i < 3; ++i) {
+            const ImVec2 seg0(segment_x, track0.y + kTrackPad);
+            const ImVec2 seg1(seg0.x + widths[i], seg0.y + kSegmentHeight);
+            const ui::ButtonState state = ui::hitButton(options[i].id, seg0, seg1 - seg0, true);
+            const bool selected = appearance_mode == options[i].mode;
+            if (selected)
+                dl->AddRectFilled(seg0, seg1, ui::color::Ink, 9.0f);
+            else if (state.hovered)
+                dl->AddRectFilled(seg0, seg1, ui::withAlpha(ui::color::Ink, 0.08f), 9.0f);
+            ui::textCenter(dl, fonts, ui::type::ButtonSmall,
+                           ImVec2((seg0.x + seg1.x) * 0.5f, center_y),
+                           selected ? ui::color::Surface : ui::color::Muted, options[i].label);
+            if (state.pressed)
+                setAppearanceMode(options[i].mode);
+            segment_x += widths[i] + kTrackGap;
+        }
+
+        const std::string detail = appearance_mode == AppearanceMode::System
+            ? (system_dark ? "跟随系统 · 当前深色" : "跟随系统 · 当前浅色")
+            : (appearance_mode == AppearanceMode::Light ? "浅色外观" : "深色外观");
+        const float text_w = std::max(0.0f, track0.x - 20.0f - text_x);
+        ui::textMid(dl, fonts, ui::type::Heading, text_x, row_y + 38.0f, ui::color::Ink, "外观");
+        ui::textMid(dl, fonts, ui::type::Caption, text_x, row_y + 67.0f, ui::color::Muted,
+                    ui::ellipsize(fonts, ui::type::Caption, detail, text_w));
+    }
 
     // 账号
     {
-        const float row_y = panel_y;
+        const float row_y = panel_y + kSettingsRowHeight;
         const float center_y = row_y + kSettingsRowHeight * 0.5f;
         const ImVec2 badge0(p0.x + row_pad_x, center_y - kSettingsIconSize * 0.5f);
         const ImVec2 badge_center(badge0.x + kSettingsIconSize * 0.5f, center_y);
@@ -115,7 +180,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
 
     // 字体
     {
-        const float row_y = panel_y + kSettingsRowHeight;
+        const float row_y = panel_y + kSettingsRowHeight * 2.0f;
         const float center_y = row_y + kSettingsRowHeight * 0.5f;
         const ImVec2 badge0(p0.x + row_pad_x, center_y - kSettingsIconSize * 0.5f);
         const ImVec2 badge_center(badge0.x + kSettingsIconSize * 0.5f, center_y);

@@ -30,6 +30,7 @@ add_library(litebili_core STATIC
     src/bilibili.cpp
     src/storage.cpp
     src/control.cpp
+    src/appearance_prefs.cpp
     src/font_catalog.cpp
     src/font_prefs.cpp
     src/image_loader.cpp
@@ -88,6 +89,7 @@ add_executable(litebili MACOSX_BUNDLE
     src/app_ui_fonts.cpp
     src/app_ui_settings.cpp
     src/ui_kit.cpp
+    src/theme.cpp
     src/tooltip.cpp
     src/texture_cache.mm
     src/platform_mac.mm

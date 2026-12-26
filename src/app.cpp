@@ -20,6 +20,9 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
     , font_prefs(font_prefs_ref)
     , control_server(controlSocketPath())
 {
+    appearance_mode = options.appearance_mode;
+    system_dark = platform::applicationUsesDarkAppearance();
+    applyAppearanceTheme();
     recommend_session.kind = FeedKind::Recommend;
     popular_session.kind = FeedKind::Popular;
     const int64_t now = unixNow();
@@ -229,9 +232,35 @@ void AppImpl::handleControlCommands()
     }
 }
 
+void AppImpl::applyAppearanceTheme()
+{
+    const bool dark = appearance_mode == AppearanceMode::Dark
+        || (appearance_mode == AppearanceMode::System && system_dark);
+    ui::setTheme(dark ? ui::Theme::Dark : ui::Theme::Light);
+}
+
+void AppImpl::setAppearanceMode(AppearanceMode mode)
+{
+    if (mode == appearance_mode)
+        return;
+    appearance_mode = mode;
+    platform::applyApplicationAppearance(mode);
+    system_dark = platform::applicationUsesDarkAppearance();
+    applyAppearanceTheme();
+    if (!saveAppearancePreferences(data_dir, mode))
+        showToast("外观已切换，但设置未能保存", ui::color::Amber);
+}
+
 void AppImpl::update()
 {
     ui::tooltip::beginFrame();
+    if (appearance_mode == AppearanceMode::System) {
+        const bool dark = platform::applicationUsesDarkAppearance();
+        if (dark != system_dark) {
+            system_dark = dark;
+            applyAppearanceTheme();
+        }
+    }
     const ImGuiIO& io = ImGui::GetIO();
     char screen_buffer[32];
     std::snprintf(screen_buffer, sizeof(screen_buffer), "%d-%d",

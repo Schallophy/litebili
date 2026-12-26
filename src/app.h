@@ -1,5 +1,6 @@
 #pragma once
 
+#include "appearance_prefs.h"
 #include "font_prefs.h"
 #include "ui_kit.h"
 
@@ -10,6 +11,7 @@ struct AppImpl;
 
 struct AppOptions {
     bool show_placeholders = false; // 视频卡片强制显示纯色占位图
+    AppearanceMode appearance_mode = AppearanceMode::System;
 };
 
 class App {

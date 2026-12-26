@@ -181,6 +181,21 @@ void renderNativeFrame(NativeContext* context);
 
 namespace {
 
+NSColor* nativeColor(ImU32 color)
+{
+    return [NSColor colorWithSRGBRed:((color >> IM_COL32_R_SHIFT) & 0xFF) / 255.0
+                               green:((color >> IM_COL32_G_SHIFT) & 0xFF) / 255.0
+                                blue:((color >> IM_COL32_B_SHIFT) & 0xFF) / 255.0
+                               alpha:((color >> IM_COL32_A_SHIFT) & 0xFF) / 255.0];
+}
+
+MTLClearColor clearColor(ImU32 color)
+{
+    return MTLClearColorMake(((color >> IM_COL32_R_SHIFT) & 0xFF) / 255.0,
+                             ((color >> IM_COL32_G_SHIFT) & 0xFF) / 255.0,
+                             ((color >> IM_COL32_B_SHIFT) & 0xFF) / 255.0, 1.0);
+}
+
 bool canRender(const NativeContext& context)
 {
     NSWindow* window = context.window;
@@ -218,6 +233,8 @@ void renderNativeFrame(NativeContext* context)
     }
 
     context->render_pass.colorAttachments[0].texture = drawable.texture;
+    context->render_pass.colorAttachments[0].clearColor = clearColor(ui::color::RailBg);
+    context->window.backgroundColor = nativeColor(ui::color::RailBg);
     id<MTLRenderCommandEncoder> encoder = [command_buffer renderCommandEncoderWithDescriptor:context->render_pass];
     [encoder pushDebugGroup:@"LiteBili"];
     ImGui_ImplMetal_NewFrame(context->render_pass);
@@ -279,6 +296,13 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     installMainMenu();
 
+    const AppearanceMode appearance_mode = loadAppearancePreferences(platform::appSupportDir());
+    platform::applyApplicationAppearance(appearance_mode);
+    const bool system_dark = platform::applicationUsesDarkAppearance();
+    const bool use_dark = appearance_mode == AppearanceMode::Dark
+        || (appearance_mode == AppearanceMode::System && system_dark);
+    ui::setTheme(use_dark ? ui::Theme::Dark : ui::Theme::Light);
+
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     if (!device) {
         std::fprintf(stderr, "LiteBili: Metal is not available on this Mac\n");
@@ -336,7 +360,7 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     window.title = @"LiteBili";
     window.titleVisibility = NSWindowTitleHidden;
     window.titlebarAppearsTransparent = YES;
-    window.backgroundColor = [NSColor colorWithSRGBRed:21.0 / 255.0 green:21.0 / 255.0 blue:22.0 / 255.0 alpha:1.0];
+    window.backgroundColor = nativeColor(ui::color::RailBg);
     window.movableByWindowBackground = NO;
     window.acceptsMouseMovedEvents = YES;
     [window setMinSize:NSMakeSize(1060.0, 680.0)];
@@ -364,7 +388,7 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     MTLRenderPassDescriptor* render_pass = [MTLRenderPassDescriptor renderPassDescriptor];
     render_pass.colorAttachments[0].loadAction = MTLLoadActionClear;
     render_pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    render_pass.colorAttachments[0].clearColor = MTLClearColorMake(21.0 / 255.0, 21.0 / 255.0, 22.0 / 255.0, 1.0);
+    render_pass.colorAttachments[0].clearColor = clearColor(ui::color::RailBg);
 
     context.window = window;
     context.view = view;
@@ -373,7 +397,9 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     context.render_pass = render_pass;
     view.nativeContext = &context;
     context.textures = std::make_unique<TextureCache>((__bridge void*)device);
-    context.app = std::make_unique<App>(*context.textures, fonts, font_preferences);
+    AppOptions app_options;
+    app_options.appearance_mode = appearance_mode;
+    context.app = std::make_unique<App>(*context.textures, fonts, font_preferences, app_options);
 
     if (!ImGui_ImplOSX_Init(view)) {
         std::fprintf(stderr, "LiteBili: failed to initialize the AppKit input backend\n");

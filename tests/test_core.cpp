@@ -1,3 +1,4 @@
+#include "appearance_prefs.h"
 #include "batch_feed.h"
 #include "bilibili.h"
 #include "font_catalog.h"
@@ -578,6 +579,35 @@ void testFontPreferences()
     std::filesystem::remove_all(dir, ec);
 }
 
+void testAppearancePreferences()
+{
+    CHECK(std::string(appearanceModeKey(AppearanceMode::System)) == "system");
+    CHECK(std::string(appearanceModeKey(AppearanceMode::Light)) == "light");
+    CHECK(std::string(appearanceModeKey(AppearanceMode::Dark)) == "dark");
+
+    for (AppearanceMode mode : {AppearanceMode::System, AppearanceMode::Light, AppearanceMode::Dark}) {
+        const auto parsed = parseAppearancePreferences(serializeAppearancePreferences(mode));
+        CHECK(parsed.has_value());
+        CHECK(parsed && *parsed == mode);
+    }
+    CHECK(!parseAppearancePreferences("not json").has_value());
+    CHECK(!parseAppearancePreferences(R"({"version":2,"mode":"dark"})").has_value());
+    CHECK(!parseAppearancePreferences(R"({"version":1,"mode":"sepia"})").has_value());
+    CHECK(!parseAppearancePreferences(R"({"version":1})").has_value());
+    const auto defaults = parseAppearancePreferences(R"({"version":1,"mode":"system"})");
+    CHECK(defaults.has_value() && *defaults == AppearanceMode::System);
+
+    std::error_code ec;
+    const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "litebili-test-appearance";
+    std::filesystem::remove_all(dir, ec);
+    CHECK(saveAppearancePreferences(dir.string(), AppearanceMode::Dark));
+    CHECK(loadAppearancePreferences(dir.string()) == AppearanceMode::Dark);
+    CHECK(saveAppearancePreferences(dir.string(), AppearanceMode::Light));
+    CHECK(loadAppearancePreferences(dir.string()) == AppearanceMode::Light);
+    std::filesystem::remove_all(dir, ec);
+    CHECK(loadAppearancePreferences(dir.string()) == AppearanceMode::System);
+}
+
 void testFontCatalog()
 {
     const FontFileInfo missing = inspectFontFile("/definitely/not/a/font-file.ttf");
@@ -885,6 +915,7 @@ int main()
         {"session serialization", testSessionSerialization},
         {"font preferences", testFontPreferences},
         {"font catalog", testFontCatalog},
+        {"appearance preferences", testAppearancePreferences},
         {"tooltip placement and timing", testTooltipLogic},
     };
     for (const auto& test : tests) {

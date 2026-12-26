@@ -577,6 +577,7 @@ uint32_t iconCodepoint(Icon kind)
     case Icon::User: return 0xE19Fu;         // user
     case Icon::Type: return 0xE3D9u;         // case-sensitive
     case Icon::Settings: return 0xE154u;     // settings
+    case Icon::Appearance: return 0xE2B2u;   // sun-moon
     case Icon::None: break;
     }
     return 0;
@@ -692,7 +693,7 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     // 配色：每个变体自己拥有所有交互状态，调用点不需要判断颜色。
     ImU32 bg = IM_COL32(0, 0, 0, 0);
     ImU32 border = IM_COL32(0, 0, 0, 0);
-    ImU32 fg = color::Ink;
+    ImU32 fg = color::GhostLightFg;
     ImU32 icon_fg = fg;
     bool draw_border = false;
     float radius = spec.radius;
@@ -700,32 +701,29 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     switch (spec.style) {
     case ButtonStyle::GhostLight:
         if (spec.enabled && hit.hovered)
-            bg = hit.active ? IM_COL32(224, 224, 230, 255) : IM_COL32(238, 238, 242, 255);
-        fg = spec.enabled ? color::Ink : withAlpha(color::Subtle, 0.55f);
+            bg = hit.active ? color::GhostLightPressed : color::GhostLightHover;
+        fg = spec.enabled ? color::GhostLightFg : color::GhostLightDisabled;
         icon_fg = fg;
         break;
     case ButtonStyle::Primary:
+        fg = color::PrimaryFg;
         if (spec.busy) {
-            bg = withAlpha(color::Ink, 0.90f);
-            fg = color::RailText;
+            bg = color::PrimaryBg;
         } else if (!spec.enabled) {
-            bg = IM_COL32(93, 93, 102, 255);
-            fg = withAlpha(color::RailText, 0.78f);
+            bg = color::PrimaryDisabledBg;
+            fg = color::PrimaryDisabledFg;
         } else if (hit.active) {
-            bg = IM_COL32(13, 13, 15, 255);
-            fg = color::RailText;
+            bg = color::PrimaryPressed;
         } else if (hit.hovered) {
-            bg = color::RailCardHover;
-            fg = color::RailText;
+            bg = color::PrimaryHover;
         } else {
-            bg = color::Ink;
-            fg = color::RailText;
+            bg = color::PrimaryBg;
         }
         icon_fg = fg;
         break;
     case ButtonStyle::Accent:
-        bg = hit.active ? color::PinkDeep : (hit.hovered ? IM_COL32(255, 148, 180, 255) : color::Pink);
-        fg = color::Ink;
+        bg = hit.active ? color::PinkDeep : (hit.hovered ? color::PinkHover : color::Pink);
+        fg = color::OnAccent;
         icon_fg = fg;
         break;
     case ButtonStyle::OutlineDark:

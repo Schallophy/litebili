@@ -208,6 +208,8 @@ struct AppImpl {
     void applyFonts(const ui::Fonts& new_fonts);
 
     void handleControlCommands();
+    void applyAppearanceTheme();
+    void setAppearanceMode(AppearanceMode mode);
     void showToast(const std::string& message, ImU32 accent);
     void drawToast(ImDrawList* dl, ImVec2 display, double now);
 
@@ -234,6 +236,8 @@ struct AppImpl {
     TextureCache& textures;
     ui::Fonts fonts;
     AppOptions options;
+    AppearanceMode appearance_mode = AppearanceMode::System;
+    bool system_dark = false;
     ImageLoader image_loader;
     std::shared_ptr<AsyncState> async_state;
     std::string data_dir;

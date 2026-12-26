@@ -1,5 +1,7 @@
 #pragma once
 
+#include "appearance_prefs.h"
+
 #include <string>
 
 namespace platform {
@@ -21,5 +23,10 @@ int initialToolTipDelayMs();
 
 // 应用包 Resources 目录里的文件绝对路径；不存在时返回空字符串。
 std::string resourcePath(const std::string& filename);
+
+// 设置当前进程的外观：System 跟随 macOS，Light / Dark 强制对应 Aqua / Dark Aqua。
+void applyApplicationAppearance(AppearanceMode mode);
+// 当前进程实际生效的外观是否为深色。
+bool applicationUsesDarkAppearance();
 
 } // namespace platform

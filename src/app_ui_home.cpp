@@ -306,8 +306,8 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
     const float card_h = cover_h + kCardTextBlockHeight;
 
     const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now) * 3.0f);
-    const ImU32 cover = mixColor(IM_COL32(222, 224, 229, 255), IM_COL32(233, 234, 238, 255), pulse);
-    const ImU32 bar = mixColor(IM_COL32(216, 218, 224, 255), IM_COL32(228, 230, 235, 255), pulse);
+    const ImU32 cover = mixColor(ui::color::SkeletonCoverA, ui::color::SkeletonCoverB, pulse);
+    const ImU32 bar = mixColor(ui::color::SkeletonBarA, ui::color::SkeletonBarB, pulse);
     const ImU32 bar_soft = ui::withAlpha(bar, 0.72f);
 
     for (size_t slot = 0; slot < kBatchSize; ++slot) {
@@ -317,7 +317,7 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
                          top + static_cast<float>(row) * (card_h + row_gap));
         dl->AddRectFilled(pos, ImVec2(pos.x + card_w, pos.y + cover_h), cover, 13.0f);
         dl->AddRectFilled(ImVec2(pos.x + card_w * 0.66f, pos.y + cover_h * 0.30f),
-                          ImVec2(pos.x + card_w * 0.82f, pos.y + cover_h * 0.46f), ui::withAlpha(IM_COL32_WHITE, 0.26f), 12.0f);
+                          ImVec2(pos.x + card_w * 0.82f, pos.y + cover_h * 0.46f), ui::color::SkeletonHighlight, 12.0f);
         const float y = pos.y + cover_h + 12.0f;
         dl->AddRectFilled(ImVec2(pos.x, y), ImVec2(pos.x + card_w * 0.88f, y + 15.0f), bar, 7.5f);
         dl->AddRectFilled(ImVec2(pos.x, y + 27.0f), ImVec2(pos.x + card_w * 0.62f, y + 42.0f), bar, 7.5f);

@@ -18,7 +18,7 @@
 - **扫码登录**：B 站官方二维码接口；轮询扫码 / 已扫码待确认 / 过期；成功后读取账号信息。
 - **会话保存**：登录 Cookie 只保存在本机 `~/Library/Application Support/litebili/session.json`（目录 `0700`、文件 `0600`），可退出登录清除。
 - **浏览体验**：封面始终按 16:9 完整显示，窗口高度不足时网格可纵向滚动；封面与头像在后台下载并解码，UI 线程只上传 Metal 纹理；点击视频卡片在默认浏览器打开视频页。
-- **设置页**：侧栏只保留内容导航与底部“设置”，账号状态和字体入口收进设置页。可在设置页扫码登录 / 退出登录，或选择正文与粗体字体。
+- **设置页**：侧栏只保留内容导航与底部“设置”，外观、账号状态和字体入口收进设置页。可在设置页切换跟随系统 / 浅色 / 深色，扫码登录 / 退出登录，或选择正文与粗体字体。
 - **自定义字体**：设置页的“选择字体”从本机选择字体文件（TTF / OTF / TTC / OTC）。多家族文件只需选一次字体家族，应用会自动匹配家族内的常规与粗体字重；单字重字体由 FreeType 合成粗体。界面文字由 FreeType 栅格化，自定义字体缺少的中文字形自动用苹方补齐；设置保存在本机并在下次启动时恢复。
 
 应用内播放、搜索、动态、收藏、评论、私信等不在第一版范围内。
@@ -86,7 +86,9 @@ src/
   app_ui_login.cpp         登录弹窗与二维码绘制
   app_ui_fonts.cpp         自定义字体弹窗：当前字体与字体家族列表
   app_ui_settings.cpp      设置页：账号状态、登录 / 退出与字体入口
-  ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、调色板、Lucide 图标、Button 组件
+  ui_kit.h / ui_kit.cpp    字体加载、语义光学字号、动态调色板 token、Lucide 图标、Button 组件
+  theme.cpp                浅色 / 深色两套调色板与运行时切换
+  appearance_prefs.*       外观模式（跟随系统 / 浅色 / 深色）序列化与本地文件
   tooltip.h / tooltip.cpp  自绘 Tooltip：候选提交、计时状态与 Foreground 绘制
   tooltip_logic.h          Tooltip 定位、延迟换算与悬停状态机（纯逻辑）
   font_catalog.*           FreeType 字体枚举与字重名称
@@ -103,7 +105,7 @@ src/
 assets/                    AppIcon.icon / Assets.car / AppIcon.icns、透明 BrandMark、Lucide 图标字体与许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
-  test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好存储、字体枚举、Tooltip 定位与时序
+  test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好 / 外观设置存储、字体枚举、Tooltip 定位与时序
 docs/
   architecture.md          线程模型、状态机与登录流程
   batch-navigation.md      批次导航规格与边界行为
@@ -126,6 +128,7 @@ python3 scripts/generate_icon.py
 - 退出登录删除会话文件，并重置推荐队列；下一次未登录启动不会发送旧 Cookie。
 - 登录 Cookie 同时以 `0600` 权限保存；不要把该文件提交到仓库或分享给他人。
 - 自定义字体设置保存在 `~/Library/Application Support/litebili/font-settings.json`，只记录本机字体文件路径与所选家族；不复制字体文件。
+- 外观模式保存在 `~/Library/Application Support/litebili/appearance.json`（`system` / `light` / `dark`），默认跟随系统。
 
 ## 运行中 CLI 控制
 

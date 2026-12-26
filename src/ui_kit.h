@@ -47,44 +47,84 @@ struct Fonts {
 
 Fonts loadFonts(const FontPreferences& preferences);
 
-// 调色板：中性石墨深色 + 雾白画布 + 天青 / 桃粉两枚强调色。
-// 深色表面只用中性灰阶，不混入蓝绿等色相；天青负责导航与进度，桃粉负责账号与主操作，语义色只用于状态。
+// 调色板：中性石墨深色 + 雾白 / 石墨画布 + 天青 / 桃粉两枚强调色。
+// 深色表面只用中性灰阶；天青负责导航与进度，桃粉负责账号与主操作，语义色只用于状态。
+// 颜色 token 会随浅色 / 深色主题更新，页面只引用 token，不自行判断主题。
+enum class Theme {
+    Light,
+    Dark,
+};
+
+Theme currentTheme();
+void setTheme(Theme theme);
+
 namespace color {
-inline const ImU32 RailBg = IM_COL32(21, 21, 22, 255);
-inline const ImU32 RailCard = IM_COL32(30, 30, 33, 255);
-inline const ImU32 RailCardHover = IM_COL32(42, 42, 47, 255);
-inline const ImU32 RailBorder = IM_COL32(54, 54, 59, 255);
-inline const ImU32 RailText = IM_COL32(250, 250, 250, 255);
-inline const ImU32 RailMuted = IM_COL32(166, 166, 174, 255);
-inline const ImU32 RailSubtle = IM_COL32(121, 121, 129, 255);
+inline ImU32 RailBg = IM_COL32(21, 21, 22, 255);
+inline ImU32 RailCard = IM_COL32(30, 30, 33, 255);
+inline ImU32 RailCardHover = IM_COL32(42, 42, 47, 255);
+inline ImU32 RailBorder = IM_COL32(54, 54, 59, 255);
+inline ImU32 RailText = IM_COL32(250, 250, 250, 255);
+inline ImU32 RailMuted = IM_COL32(166, 166, 174, 255);
+inline ImU32 RailSubtle = IM_COL32(121, 121, 129, 255);
 
-inline const ImU32 Canvas = IM_COL32(243, 244, 246, 255);
-inline const ImU32 Surface = IM_COL32(255, 255, 255, 255);
-inline const ImU32 SurfaceAlt = IM_COL32(249, 250, 251, 255);
-inline const ImU32 Ink = IM_COL32(24, 24, 27, 255);
-inline const ImU32 Text = IM_COL32(39, 39, 42, 255);
-inline const ImU32 Muted = IM_COL32(98, 98, 108, 255);
-inline const ImU32 Subtle = IM_COL32(142, 142, 153, 255);
-inline const ImU32 Line = IM_COL32(228, 228, 233, 255);
-inline const ImU32 LineStrong = IM_COL32(209, 209, 217, 255);
-inline const ImU32 Placeholder = IM_COL32(218, 218, 225, 255);
+inline ImU32 Canvas = IM_COL32(243, 244, 246, 255);
+inline ImU32 Surface = IM_COL32(255, 255, 255, 255);
+inline ImU32 SurfaceAlt = IM_COL32(249, 250, 251, 255);
+inline ImU32 Ink = IM_COL32(24, 24, 27, 255);
+inline ImU32 Text = IM_COL32(39, 39, 42, 255);
+inline ImU32 Muted = IM_COL32(98, 98, 108, 255);
+inline ImU32 Subtle = IM_COL32(142, 142, 153, 255);
+inline ImU32 Line = IM_COL32(228, 228, 233, 255);
+inline ImU32 LineStrong = IM_COL32(209, 209, 217, 255);
+inline ImU32 Placeholder = IM_COL32(218, 218, 225, 255);
 
-inline const ImU32 Cyan = IM_COL32(14, 165, 233, 255);
-inline const ImU32 CyanDeep = IM_COL32(3, 105, 161, 255);
-inline const ImU32 CyanSoft = IM_COL32(224, 243, 253, 255);
-inline const ImU32 Pink = IM_COL32(255, 122, 158, 255);
-inline const ImU32 PinkDeep = IM_COL32(232, 83, 127, 255);
-inline const ImU32 PinkSoft = IM_COL32(255, 232, 239, 255);
-inline const ImU32 Green = IM_COL32(18, 184, 134, 255);
-inline const ImU32 Amber = IM_COL32(245, 165, 36, 255);
-inline const ImU32 Danger = IM_COL32(217, 45, 32, 255);
-inline const ImU32 DangerOnDark = IM_COL32(248, 113, 113, 255);
-inline const ImU32 DangerSoft = IM_COL32(254, 236, 235, 255);
+inline ImU32 Cyan = IM_COL32(14, 165, 233, 255);
+inline ImU32 CyanDeep = IM_COL32(3, 105, 161, 255);
+inline ImU32 CyanSoft = IM_COL32(224, 243, 253, 255);
+inline ImU32 Pink = IM_COL32(255, 122, 158, 255);
+inline ImU32 PinkDeep = IM_COL32(232, 83, 127, 255);
+inline ImU32 PinkHover = IM_COL32(255, 148, 180, 255);
+inline ImU32 PinkSoft = IM_COL32(255, 232, 239, 255);
+inline ImU32 Green = IM_COL32(18, 184, 134, 255);
+inline ImU32 Amber = IM_COL32(245, 165, 36, 255);
+inline ImU32 Danger = IM_COL32(217, 45, 32, 255);
+inline ImU32 DangerOnDark = IM_COL32(248, 113, 113, 255);
+inline ImU32 DangerSoft = IM_COL32(254, 236, 235, 255);
+inline ImU32 OnAccent = IM_COL32(18, 18, 21, 255);
 
-inline const ImU32 ModalPanel = IM_COL32(27, 27, 30, 255);
-inline const ImU32 ModalPanelAlt = IM_COL32(39, 39, 43, 255);
-inline const ImU32 ModalMuted = IM_COL32(169, 169, 178, 255);
-inline const ImU32 Scrim = IM_COL32(8, 8, 10, 172);
+inline ImU32 ModalPanel = IM_COL32(27, 27, 30, 255);
+inline ImU32 ModalPanelAlt = IM_COL32(39, 39, 43, 255);
+inline ImU32 ModalMuted = IM_COL32(169, 169, 178, 255);
+inline ImU32 Scrim = IM_COL32(8, 8, 10, 172);
+
+// 控件状态色：由主题选择，不在按钮内部写死。
+inline ImU32 GhostLightFg = IM_COL32(24, 24, 27, 255);
+inline ImU32 GhostLightHover = IM_COL32(238, 238, 242, 255);
+inline ImU32 GhostLightPressed = IM_COL32(224, 224, 230, 255);
+inline ImU32 GhostLightDisabled = IM_COL32(142, 142, 153, 140);
+inline ImU32 PrimaryBg = IM_COL32(24, 24, 27, 255);
+inline ImU32 PrimaryHover = IM_COL32(42, 42, 47, 255);
+inline ImU32 PrimaryPressed = IM_COL32(13, 13, 15, 255);
+inline ImU32 PrimaryDisabledBg = IM_COL32(93, 93, 102, 255);
+inline ImU32 PrimaryFg = IM_COL32(250, 250, 250, 255);
+inline ImU32 PrimaryDisabledFg = IM_COL32(250, 250, 250, 199);
+
+inline ImU32 SkeletonCoverA = IM_COL32(222, 224, 229, 255);
+inline ImU32 SkeletonCoverB = IM_COL32(233, 234, 238, 255);
+inline ImU32 SkeletonBarA = IM_COL32(216, 218, 224, 255);
+inline ImU32 SkeletonBarB = IM_COL32(228, 230, 235, 255);
+inline ImU32 SkeletonHighlight = IM_COL32(255, 255, 255, 66);
+
+// 登录弹窗左半边的纸质浅色面板在所有主题下保持浅色，保证二维码可扫。
+inline const ImU32 Paper = IM_COL32(255, 255, 255, 255);
+inline const ImU32 PaperAlt = IM_COL32(249, 250, 251, 255);
+inline const ImU32 PaperInk = IM_COL32(24, 24, 27, 255);
+inline const ImU32 PaperText = IM_COL32(39, 39, 42, 255);
+inline const ImU32 PaperMuted = IM_COL32(98, 98, 108, 255);
+inline const ImU32 PaperSubtle = IM_COL32(142, 142, 153, 255);
+inline const ImU32 PaperLine = IM_COL32(228, 228, 233, 255);
+inline const ImU32 PaperDanger = IM_COL32(217, 45, 32, 255);
+inline const ImU32 PaperDangerSoft = IM_COL32(254, 236, 235, 255);
 } // namespace color
 
 inline ImU32 withAlpha(ImU32 color, float alpha)
@@ -110,6 +150,7 @@ enum class Icon {
     User,
     Type,
     Settings,
+    Appearance,
 };
 
 // --- 字体与光学字号 ---

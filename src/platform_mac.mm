@@ -109,6 +109,36 @@ int initialToolTipDelayMs()
     }
 }
 
+void applyApplicationAppearance(AppearanceMode mode)
+{
+    @autoreleasepool {
+        switch (mode) {
+        case AppearanceMode::Light:
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+            break;
+        case AppearanceMode::Dark:
+            NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+            break;
+        case AppearanceMode::System:
+            NSApp.appearance = nil;
+            break;
+        }
+    }
+}
+
+bool applicationUsesDarkAppearance()
+{
+    @autoreleasepool {
+        NSAppearance* appearance = NSApp.effectiveAppearance;
+        if (!appearance)
+            return false;
+        NSString* match = [appearance bestMatchFromAppearancesWithNames:@[
+            NSAppearanceNameAqua, NSAppearanceNameDarkAqua
+        ]];
+        return [match isEqualToString:NSAppearanceNameDarkAqua];
+    }
+}
+
 std::string resourcePath(const std::string& filename)
 {
     @autoreleasepool {

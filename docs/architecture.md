@@ -107,7 +107,8 @@ tickLogin()  （每 ~2s，单飞）
   - 字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用同一份映射；同一 TTC 的正文 / 粗体 face 共享映射，`ImFontConfig::FontDataOwnedByAtlas=false`，避免把几十 MB 的字体文件复制进堆内存。映射由 `Fonts::font_files` 保持存活，字体重新加载完成后释放旧映射。
   - 文件缺失或无法加载时回退到默认字体，并通过 Toast 提示。
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
-- **配色**：`ui::color` 是唯一调色板。深色表面全部使用中性石墨灰（侧栏 `#151516`、卡片 `#1E1E21`、弹窗 `#1B1B1E`），不混入蓝绿等色相；雾白画布（`#F3F4F6`）+ 白卡片。天青（`#0EA5E9`）用于导航焦点与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。错误状态独立使用语义红：浅底 `Danger`（`#D92D20`），深色面板 / Toast 光点用 `DangerOnDark`（`#F87171`）。遮罩、Toast、Tooltip、卡片角标与滚动占位都使用同一组中性 token。
+- **配色与主题**：`ui::color` 是唯一调色板，token 随主题动态更新；`theme.cpp` 保存浅色 / 深色两套色值，页面和控件只引用 token。两套主题都使用中性石墨深色，不混入蓝绿色相；天青（`#0EA5E9`）用于导航与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。浅色主题为雾白画布 + 白卡片 + 深墨字；深色主题为石墨画布 / 抬升面板 + 浅色文字，主要按钮在深色下改用天青强调。错误状态使用独立语义红；按钮 hover / pressed / disabled、骨架屏、占位、遮罩、Toast、Tooltip 都由主题 token 驱动。登录弹窗左半边使用固定的 `Paper*` 浅色 token，深色模式下二维码仍保持白底黑码可扫。
+- **外观模式**：`AppearanceMode { System, Light, Dark }` 保存在 `~/Library/Application Support/litebili/appearance.json`（`appearance_prefs.*`，目录 `0700`、文件 `0600`）。启动时在创建窗口前读取并调用 `platform::applyApplicationAppearance()`：Light / Dark 设置 `NSApp.appearance` 为 Aqua / DarkAqua，System 置空跟随 `effectiveAppearance`。`AppImpl::setAppearanceMode()` 立即切换并保存；System 模式下 `update()` 每帧检查系统实际外观，macOS 自动切换深浅色时界面同步刷新。设置页首行提供「跟随系统 / 浅色 / 深色」分段选择。
 - **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
 - **图标**：界面图标来自随包的 Lucide 字体 `assets/fonts/lucide/lucide.woff2`（`lucide-static@1.96.0`，ISC，许可证在 `assets/fonts/lucide/LICENSE`）。CMake 把字体与许可证拷进应用包 `Contents/Resources/`，`platform::resourcePath()` 定位，`FontFile` 以只读 `mmap` 打开。
   - `loadFonts()` 将 Lucide 加载为独立的 `Fonts::icons`，不合并进正文 / 粗体字体，也不改变 `io.FontDefault`。正文字体与自定义字体逻辑不受影响。
@@ -144,4 +145,5 @@ tickLogin()  （每 ~2s，单飞）
 - B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
 - 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定。
+- 外观：`system / light / dark` 序列化往返、非法版本 / 模式回退；本地文件读写与缺失时默认跟随系统。
 - Tooltip：系统延迟换算与缺失回退、键盘焦点延迟上限；上 / 下翻转与四边钳制；悬停满延迟显示、4px 静止阈值、移动 / 切换重计时、80ms 离开宽限、键盘焦点与鼠标接管、按下取消。

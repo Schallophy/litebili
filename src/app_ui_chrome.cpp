@@ -66,17 +66,17 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         const ui::ButtonState state = ui::hitButton(item.id, pos, size, true);
         ImU32 background = IM_COL32(0, 0, 0, 0);
         if (active) {
-            background = state.active ? mixColor(ui::color::Cyan, ui::color::Ink, 0.12f) : ui::color::Cyan;
+            background = state.active ? mixColor(ui::color::Cyan, ui::color::OnAccent, 0.12f) : ui::color::Cyan;
         } else if (state.hovered) {
             background = state.active ? ui::color::RailCardHover : ui::color::RailCard;
         }
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
-        const ImU32 foreground = active ? ui::color::Ink : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
+        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
         ui::icon(dl, fonts, item.icon, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground);
         ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, item.label);
         if (active) {
-            dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::Ink);
+            dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::OnAccent);
         }
         if (state.pressed) {
             settings_page = false;
@@ -93,17 +93,17 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         const ui::ButtonState state = ui::hitButton("##nav_settings", pos, size, true);
         ImU32 background = IM_COL32(0, 0, 0, 0);
         if (active) {
-            background = state.active ? mixColor(ui::color::Cyan, ui::color::Ink, 0.12f) : ui::color::Cyan;
+            background = state.active ? mixColor(ui::color::Cyan, ui::color::OnAccent, 0.12f) : ui::color::Cyan;
         } else if (state.hovered) {
             background = state.active ? ui::color::RailCardHover : ui::color::RailCard;
         }
         if (background)
             dl->AddRectFilled(pos, pos + size, background, 14.0f);
-        const ImU32 foreground = active ? ui::color::Ink : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
+        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::RailText : ui::color::RailMuted);
         ui::icon(dl, fonts, ui::Icon::Settings, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground);
         ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, "设置");
         if (active)
-            dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::Ink);
+            dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::OnAccent);
         if (state.pressed)
             settings_page = true;
     }
@@ -114,7 +114,7 @@ void AppImpl::drawAvatar(ImDrawList* dl, ImVec2 center, float radius, ImU32 fall
     if (profile.face_url.empty()) {
         dl->AddCircleFilled(center, radius, fallback_color);
         const std::string initial = firstUtf8Character(profile.uname);
-        ui::textCenter(dl, fonts, ui::TypeStyle{ui::FontWeight::Strong, radius * 1.25f, 0.0f}, center, ui::color::Ink, initial);
+        ui::textCenter(dl, fonts, ui::TypeStyle{ui::FontWeight::Strong, radius * 1.25f, 0.0f}, center, ui::color::OnAccent, initial);
         return;
     }
     ensureImage(profile.face_url, 160);
