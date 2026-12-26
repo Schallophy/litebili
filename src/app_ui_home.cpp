@@ -49,7 +49,6 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
     ui::a11y::addStaticText("page_date", date, {x1 - date_w, top + 9.0f, date_w, ui::type::BodySmall.size});
 
     // 第二行：左侧只保留会变化的状态，批次导航条靠右对齐。
-    drawBatchStatus(dl, session, ImVec2(x0, kBatchBarTop + kBatchButtonSize * 0.5f), now);
     drawBatchBar(dl, session, ImVec2(x1 - kBatchBarWidth, kBatchBarTop), now);
 
     // 视频网格区域；底部留出批次计数的固定页脚，不与滚动内容重叠。
@@ -126,57 +125,6 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     next.tooltip.shortcut = "⌘ →";
     if (ui::button(fonts, "##batch_next", origin + ImVec2((kBatchButtonSize + kBatchButtonGap) * 2.0f, 0.0f), next, now).pressed)
         onNext(session);
-}
-
-void AppImpl::drawBatchStatus(ImDrawList* dl, const FeedSession& session, ImVec2 origin, double now)
-{
-    const BatchFeed& feed = session.feed;
-    std::string status;
-    ImU32 dot_color = ui::color::Subtle;
-    bool pulse = false;
-    if (feed.empty()) {
-        if (feed.pending() == FetchPurpose::InitialRound || feed.queuedAction() != QueuedAction::None) {
-            status = "正在加载…";
-            dot_color = ui::color::Accent;
-            pulse = true;
-        } else {
-            status = "准备加载";
-        }
-    } else if (feed.queuedAction() == QueuedAction::Refresh || feed.pending() == FetchPurpose::AppendNewBatch) {
-        status = "正在换一批…";
-        dot_color = ui::color::Accent;
-        pulse = true;
-    } else if (feed.queuedAction() == QueuedAction::Next || feed.pending() == FetchPurpose::AppendNextBatch) {
-        status = "正在加载下一批…";
-        dot_color = ui::color::Accent;
-        pulse = true;
-    } else if (feed.pending() == FetchPurpose::PrefetchNextRound) {
-        status = "正在预载下一轮…";
-        dot_color = ui::color::Accent;
-        pulse = true;
-    } else if (feed.nextRoundReady()) {
-        // 预载成功是静默的后台行为，不再常驻显示“下一轮已预载”。
-        return;
-    } else if (feed.aheadCount() > 0) {
-        status = "下一轮预载未完成";
-        dot_color = ui::color::Amber;
-    } else {
-        return;
-    }
-
-    const float center_y = origin.y;
-    const float text_x = origin.x + 14.0f;
-    const float dot_x = origin.x + 4.0f;
-    const float w = ui::measureWidth(fonts, ui::type::Meta, status);
-    float alpha = 1.0f;
-    if (pulse)
-        alpha = 0.55f + 0.45f * (0.5f + 0.5f * std::sin(static_cast<float>(now) * 4.2f));
-    if (pulse)
-        dl->AddCircleFilled(ImVec2(dot_x, center_y), 6.0f, ui::withAlpha(dot_color, 0.16f * alpha));
-    dl->AddCircleFilled(ImVec2(dot_x, center_y), 3.5f, ui::withAlpha(dot_color, pulse ? alpha : 1.0f));
-    ui::textMid(dl, fonts, ui::type::Meta, text_x, center_y, ui::color::Muted, status);
-    ui::a11y::addStaticText("batch_status", status,
-                            {origin.x - 2.0f, center_y - 11.0f, 16.0f + w, 22.0f});
 }
 
 void AppImpl::drawBatchCounter(ImDrawList* dl, const BatchFeed& feed, float center_x, float center_y)
