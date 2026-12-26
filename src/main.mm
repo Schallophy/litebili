@@ -140,6 +140,23 @@ void renderNativeFrame(NativeContext* context);
         renderNativeFrame(self.nativeContext);
 }
 
+- (void)mouseDown:(NSEvent*)event
+{
+    // 透明标题栏被全尺寸内容视图覆盖；顶部 28pt 仍按系统“双击标题栏”偏好处理。
+    constexpr CGFloat kTitlebarHeight = 28.0;
+    const NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (event.clickCount == 2 && point.y >= NSHeight(self.bounds) - kTitlebarHeight) {
+        NSString* action = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleActionOnDoubleClick"];
+        if ([action isEqualToString:@"Minimize"]) {
+            [self.window performMiniaturize:nil];
+        } else if (![action isEqualToString:@"None"]) {
+            [self.window performZoom:nil];
+        }
+        return;
+    }
+    [super mouseDown:event];
+}
+
 - (void)setFrameSize:(NSSize)newSize
 {
     [super setFrameSize:newSize];
@@ -245,6 +262,15 @@ void installMainMenu()
     [app_menu addItem:quit_item];
     [app_item setSubmenu:app_menu];
     [main_menu addItem:app_item];
+
+    NSMenuItem* file_item = [[NSMenuItem alloc] init];
+    NSMenu* file_menu = [[NSMenu alloc] initWithTitle:@"文件"];
+    NSMenuItem* close_item = [[NSMenuItem alloc] initWithTitle:@"关闭窗口"
+                                                         action:@selector(performClose:)
+                                                  keyEquivalent:@"w"];
+    [file_menu addItem:close_item];
+    [file_item setSubmenu:file_menu];
+    [main_menu addItem:file_item];
     [NSApp setMainMenu:main_menu];
 }
 
@@ -426,6 +452,9 @@ void shutdownApplication(NativeContext& context)
     (void)notification;
     [self.frameTimer invalidate];
     self.frameTimer = nil;
+    // AppKit 终止时可能在 [NSApp run] 返回前直接结束进程，这里主动释放并移除控制套接字。
+    if (self.nativeContext)
+        shutdownApplication(*self.nativeContext);
 }
 
 - (void)windowWillClose:(NSNotification*)notification
