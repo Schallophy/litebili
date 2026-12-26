@@ -1,8 +1,3 @@
-#define GLFW_EXPOSE_NATIVE_COCOA
-
-#include <GLFW/glfw3.h>
-#include <GLFW/glfw3native.h>
-
 #import <Cocoa/Cocoa.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
@@ -10,24 +5,23 @@
 #include "app.h"
 #include "control.h"
 #include "imgui.h"
-#include "imgui_impl_glfw.h"
 #include "imgui_impl_metal.h"
+#include "imgui_impl_osx.h"
 #include "platform.h"
 #include "texture_cache.h"
 #include "ui_kit.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 
-namespace {
+@class LiteBiliView;
 
-void glfwErrorCallback(int error, const char* description)
-{
-    std::fprintf(stderr, "glfw error %d: %s\n", error, description ? description : "(null)");
-}
+namespace {
 
 void configureImGuiStyle()
 {
@@ -98,7 +92,362 @@ int runControlCli(int argc, char** argv)
     return 0;
 }
 
+struct NativeContext {
+    NSWindow* window = nil;
+    LiteBiliView* view = nil;
+    CAMetalLayer* layer = nil;
+    id<MTLCommandQueue> queue = nil;
+    MTLRenderPassDescriptor* render_pass = nil;
+    std::unique_ptr<TextureCache> textures;
+    std::unique_ptr<App> app;
+    bool rendering = false;
+    bool ready = false;
+    bool imgui_context = false;
+    bool metal_backend = false;
+    bool osx_backend = false;
+    bool started = false;
+};
+
+void renderNativeFrame(NativeContext* context);
+
 } // namespace
+
+@interface LiteBiliView : NSView <CALayerDelegate>
+@property (nonatomic, assign) NativeContext* nativeContext;
+@end
+
+@implementation LiteBiliView
+
+- (CALayer*)makeBackingLayer
+{
+    return [CAMetalLayer layer];
+}
+
+- (BOOL)isOpaque
+{
+    return YES;
+}
+
+- (BOOL)acceptsFirstResponder
+{
+    return YES;
+}
+
+- (void)displayLayer:(CALayer*)layer
+{
+    (void)layer;
+    if (self.nativeContext)
+        renderNativeFrame(self.nativeContext);
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+    [super setFrameSize:newSize];
+    NativeContext* context = self.nativeContext;
+    if (!context || !context->layer || !self.window)
+        return;
+    context->layer.contentsScale = self.window.backingScaleFactor;
+    context->layer.drawableSize = [self convertSizeToBacking:newSize];
+}
+
+- (void)viewDidChangeBackingProperties
+{
+    [super viewDidChangeBackingProperties];
+    NativeContext* context = self.nativeContext;
+    if (!context || !context->layer || !self.window)
+        return;
+    context->layer.contentsScale = self.window.backingScaleFactor;
+    context->layer.drawableSize = [self convertSizeToBacking:self.bounds.size];
+}
+
+@end
+
+namespace {
+
+bool canRender(const NativeContext& context)
+{
+    NSWindow* window = context.window;
+    if (!context.ready || !context.app || !context.view || !context.layer || !context.render_pass)
+        return false;
+    if (!window || !window.visible || window.miniaturized || [NSApp isHidden])
+        return false;
+    return (window.occlusionState & NSWindowOcclusionStateVisible) != 0;
+}
+
+void renderNativeFrame(NativeContext* context)
+{
+    if (!context || context->rendering || !canRender(*context))
+        return;
+
+    NSWindow* window = context->window;
+    NSView* view = context->view;
+    const NSRect backing = [view convertRectToBacking:view.bounds];
+    const int fb_width = static_cast<int>(std::lround(backing.size.width));
+    const int fb_height = static_cast<int>(std::lround(backing.size.height));
+    if (fb_width <= 0 || fb_height <= 0)
+        return;
+
+    context->rendering = true;
+    CAMetalLayer* layer = context->layer;
+    const BOOL live_resize = window.inLiveResize;
+    layer.contentsScale = window.backingScaleFactor;
+    layer.drawableSize = CGSizeMake(fb_width, fb_height);
+    layer.presentsWithTransaction = live_resize;
+    id<CAMetalDrawable> drawable = [layer nextDrawable];
+    id<MTLCommandBuffer> command_buffer = drawable ? [context->queue commandBuffer] : nil;
+    if (!drawable || !command_buffer) {
+        context->rendering = false;
+        return;
+    }
+
+    context->render_pass.colorAttachments[0].texture = drawable.texture;
+    id<MTLRenderCommandEncoder> encoder = [command_buffer renderCommandEncoderWithDescriptor:context->render_pass];
+    [encoder pushDebugGroup:@"LiteBili"];
+    ImGui_ImplMetal_NewFrame(context->render_pass);
+    ImGui_ImplOSX_NewFrame(view);
+    ImGui::NewFrame();
+    context->app->update();
+    ImGui::Render();
+    ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), command_buffer, encoder);
+    [encoder popDebugGroup];
+    [encoder endEncoding];
+    if (live_resize) {
+        // Core Animation 事务内同步：先提交并等待调度，再直接 present drawable。
+        [command_buffer commit];
+        [command_buffer waitUntilScheduled];
+        [drawable present];
+    } else {
+        [command_buffer presentDrawable:drawable];
+        [command_buffer commit];
+    }
+
+    FontPreferences reload_preferences;
+    if (context->app->takeFontReload(reload_preferences)) {
+        ui::Fonts reloaded = ui::loadFonts(reload_preferences);
+        context->app->applyFonts(reloaded);
+    }
+    context->rendering = false;
+}
+
+void installMainMenu()
+{
+    NSMenu* main_menu = [[NSMenu alloc] init];
+    NSMenuItem* app_item = [[NSMenuItem alloc] init];
+    NSMenu* app_menu = [[NSMenu alloc] initWithTitle:@"LiteBili"];
+    NSMenuItem* hide_item = [[NSMenuItem alloc] initWithTitle:@"隐藏 LiteBili"
+                                                       action:@selector(hide:)
+                                                keyEquivalent:@"h"];
+    NSMenuItem* quit_item = [[NSMenuItem alloc] initWithTitle:@"退出 LiteBili"
+                                                        action:@selector(terminate:)
+                                                 keyEquivalent:@"q"];
+    [app_menu addItem:hide_item];
+    [app_menu addItem:[NSMenuItem separatorItem]];
+    [app_menu addItem:quit_item];
+    [app_item setSubmenu:app_menu];
+    [main_menu addItem:app_item];
+    [NSApp setMainMenu:main_menu];
+}
+
+bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delegate)
+{
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    installMainMenu();
+
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (!device) {
+        std::fprintf(stderr, "LiteBili: Metal is not available on this Mac\n");
+        return false;
+    }
+    id<MTLCommandQueue> command_queue = [device newCommandQueue];
+    if (!command_queue) {
+        std::fprintf(stderr, "LiteBili: failed to create a Metal command queue\n");
+        return false;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    context.imgui_context = true;
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    configureImGuiStyle();
+
+    if (!ImGui_ImplMetal_Init(device)) {
+        std::fprintf(stderr, "LiteBili: failed to initialize the Metal renderer\n");
+        return false;
+    }
+    context.metal_backend = true;
+
+    const FontPreferences font_preferences = loadFontPreferences(platform::appSupportDir());
+    ui::Fonts fonts = ui::loadFonts(font_preferences);
+    if (!fonts.regular || !fonts.bold) {
+        std::fprintf(stderr, "LiteBili: failed to load fonts\n");
+        return false;
+    }
+
+    NSScreen* screen = [NSScreen mainScreen];
+    const NSRect work = screen ? screen.visibleFrame : NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+    const int work_w = static_cast<int>(work.size.width);
+    const int work_h = static_cast<int>(work.size.height);
+    const int window_w = std::clamp(std::min(1360, work_w - 48), 960, 1400);
+    const int window_h = std::clamp(std::min(850, work_h - 34), 640, 900);
+    const NSRect frame = NSMakeRect(work.origin.x + std::max(0.0, (work.size.width - window_w) * 0.5),
+                                    work.origin.y + std::max(0.0, (work.size.height - window_h) * 0.5),
+                                    window_w, window_h);
+
+    const NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+        | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView;
+    NSWindow* window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0.0, 0.0, window_w, window_h)
+                                                   styleMask:style
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:NO];
+    if (!window) {
+        std::fprintf(stderr, "LiteBili: failed to create the window\n");
+        return false;
+    }
+    [window setFrame:frame display:NO];
+    window.title = @"LiteBili";
+    window.titleVisibility = NSWindowTitleHidden;
+    window.titlebarAppearsTransparent = YES;
+    window.backgroundColor = [NSColor colorWithSRGBRed:17.0 / 255.0 green:23.0 / 255.0 blue:34.0 / 255.0 alpha:1.0];
+    window.movableByWindowBackground = NO;
+    window.acceptsMouseMovedEvents = YES;
+    [window setMinSize:NSMakeSize(1060.0, 680.0)];
+    [window setDelegate:window_delegate];
+    [window setReleasedWhenClosed:NO];
+
+    LiteBiliView* view = [[LiteBiliView alloc] initWithFrame:NSMakeRect(0.0, 0.0, window_w, window_h)];
+    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    view.layerContentsRedrawPolicy = NSViewLayerContentsRedrawDuringViewResize;
+    view.wantsLayer = YES;
+    CAMetalLayer* layer = (CAMetalLayer*)view.layer;
+    layer.device = device;
+    layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    layer.framebufferOnly = YES;
+    layer.opaque = YES;
+    layer.contentsScale = window.backingScaleFactor;
+    layer.maximumDrawableCount = 2; // 双缓冲即可，减少一个全屏 drawable（约 16 MB）
+    layer.allowsNextDrawableTimeout = NO;
+    layer.delegate = view;
+    layer.autoresizingMask = kCALayerWidthSizable | kCALayerHeightSizable;
+    layer.needsDisplayOnBoundsChange = YES;
+    layer.contentsGravity = kCAGravityTopLeft;
+    [window setContentView:view];
+
+    MTLRenderPassDescriptor* render_pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    render_pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+    render_pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    render_pass.colorAttachments[0].clearColor = MTLClearColorMake(17.0 / 255.0, 23.0 / 255.0, 34.0 / 255.0, 1.0);
+
+    context.window = window;
+    context.view = view;
+    context.layer = layer;
+    context.queue = command_queue;
+    context.render_pass = render_pass;
+    view.nativeContext = &context;
+    context.textures = std::make_unique<TextureCache>((__bridge void*)device);
+    context.app = std::make_unique<App>(*context.textures, fonts, font_preferences);
+
+    if (!ImGui_ImplOSX_Init(view)) {
+        std::fprintf(stderr, "LiteBili: failed to initialize the AppKit input backend\n");
+        return false;
+    }
+    context.osx_backend = true;
+    context.ready = true;
+    context.started = true;
+
+    [window makeKeyAndOrderFront:nil];
+    if (std::getenv("LITEBILI_NO_ACTIVATE") == nullptr)
+        [NSApp activateIgnoringOtherApps:YES];
+    renderNativeFrame(&context);
+    return true;
+}
+
+void shutdownApplication(NativeContext& context)
+{
+    context.ready = false;
+    context.app.reset();
+    context.textures.reset();
+    if (context.osx_backend) {
+        ImGui_ImplOSX_Shutdown();
+        context.osx_backend = false;
+    }
+    if (context.metal_backend) {
+        ImGui_ImplMetal_Shutdown();
+        context.metal_backend = false;
+    }
+    if (context.imgui_context) {
+        ImGui::DestroyContext();
+        context.imgui_context = false;
+    }
+    if (context.view)
+        context.view.nativeContext = nullptr;
+    context.window = nil;
+    context.view = nil;
+    context.layer = nil;
+    context.queue = nil;
+    context.render_pass = nil;
+}
+
+} // namespace
+
+@interface LiteBiliAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@property (nonatomic, assign) NativeContext* nativeContext;
+@property (nonatomic, strong) NSTimer* frameTimer;
+@end
+
+@implementation LiteBiliAppDelegate
+
+- (void)applicationDidFinishLaunching:(NSNotification*)notification
+{
+    (void)notification;
+    if (!self.nativeContext || !startApplication(*self.nativeContext, self)) {
+        [NSApp terminate:nil];
+        return;
+    }
+    __weak LiteBiliAppDelegate* weakSelf = self;
+    self.frameTimer = [NSTimer timerWithTimeInterval:1.0 / 60.0 repeats:YES block:^(NSTimer* timer) {
+        (void)timer;
+        LiteBiliAppDelegate* strongSelf = weakSelf;
+        NativeContext* context = strongSelf.nativeContext;
+        // 实时缩放期间由 AppKit 在 Core Animation 事务内调用 displayLayer:，
+        // timer 不参与，避免异步帧打乱事务呈现。
+        if (context && !context->window.inLiveResize)
+            renderNativeFrame(context);
+    }];
+    NSRunLoop* main_loop = [NSRunLoop mainRunLoop];
+    [main_loop addTimer:self.frameTimer forMode:NSRunLoopCommonModes];
+    [main_loop addTimer:self.frameTimer forMode:NSEventTrackingRunLoopMode];
+}
+
+- (void)applicationWillTerminate:(NSNotification*)notification
+{
+    (void)notification;
+    [self.frameTimer invalidate];
+    self.frameTimer = nil;
+}
+
+- (void)windowWillClose:(NSNotification*)notification
+{
+    (void)notification;
+    [self.frameTimer invalidate];
+    self.frameTimer = nil;
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender
+{
+    (void)sender;
+    return YES;
+}
+
+- (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)app
+{
+    (void)app;
+    return YES;
+}
+
+@end
 
 int main(int argc, char** argv)
 {
@@ -110,157 +459,18 @@ int main(int argc, char** argv)
         return 2;
     }
 
-    glfwSetErrorCallback(glfwErrorCallback);
-    if (!glfwInit())
-        return 1;
-
-    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
-    int work_x = 0, work_y = 0, work_w = 1440, work_h = 900;
-    if (monitor)
-        glfwGetMonitorWorkarea(monitor, &work_x, &work_y, &work_w, &work_h);
-
-    const int window_w = std::clamp(std::min(1360, work_w - 48), 960, 1400);
-    const int window_h = std::clamp(std::min(850, work_h - 34), 640, 900);
-
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    glfwWindowHint(GLFW_COCOA_RETINA_FRAMEBUFFER, GLFW_TRUE);
-    GLFWwindow* window = glfwCreateWindow(window_w, window_h, "LiteBili", nullptr, nullptr);
-    if (!window) {
-        glfwTerminate();
-        return 1;
-    }
-    glfwSetWindowSizeLimits(window, 1060, 680, GLFW_DONT_CARE, GLFW_DONT_CARE);
-    glfwSetWindowPos(window, work_x + std::max(0, (work_w - window_w) / 2),
-                     work_y + std::max(0, (work_h - window_h) / 2));
-
-    NSWindow* ns_window = glfwGetCocoaWindow(window);
-    ns_window.title = @"LiteBili";
-    ns_window.titleVisibility = NSWindowTitleHidden;
-    ns_window.titlebarAppearsTransparent = YES;
-    ns_window.styleMask |= NSWindowStyleMaskFullSizeContentView;
-    ns_window.backgroundColor = [NSColor colorWithSRGBRed:17.0 / 255.0 green:23.0 / 255.0 blue:34.0 / 255.0 alpha:1.0];
-    ns_window.movableByWindowBackground = NO;
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-    if (std::getenv("LITEBILI_NO_ACTIVATE") == nullptr)
-        [NSApp activateIgnoringOtherApps:YES];
-
-    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    if (!device) {
-        std::fprintf(stderr, "litebili: Metal is not available on this Mac\n");
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-    id<MTLCommandQueue> command_queue = [device newCommandQueue];
-    if (!command_queue) {
-        std::fprintf(stderr, "litebili: failed to create a Metal command queue\n");
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    CAMetalLayer* layer = [CAMetalLayer layer];
-    layer.device = device;
-    layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-    layer.framebufferOnly = YES;
-    layer.opaque = YES;
-    layer.contentsScale = ns_window.backingScaleFactor;
-    layer.maximumDrawableCount = 2; // 双缓冲即可，减少一个全屏 drawable（约 16 MB）
-    ns_window.contentView.wantsLayer = YES;
-    ns_window.contentView.layer = layer;
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    io.IniFilename = nullptr;
-    io.LogFilename = nullptr;
-    configureImGuiStyle();
-
-    ImGui_ImplGlfw_InitForOther(window, true);
-    ImGui_ImplMetal_Init(device);
-
-    const FontPreferences font_preferences = loadFontPreferences(platform::appSupportDir());
-    ui::Fonts fonts = ui::loadFonts(font_preferences);
-    if (!fonts.regular || !fonts.bold) {
-        std::fprintf(stderr, "litebili: failed to load fonts\n");
-        ImGui_ImplMetal_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
-        ImGui::DestroyContext();
-        glfwDestroyWindow(window);
-        glfwTerminate();
-        return 1;
-    }
-
-    MTLRenderPassDescriptor* render_pass = [MTLRenderPassDescriptor renderPassDescriptor];
-    render_pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-    render_pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-    render_pass.colorAttachments[0].clearColor = MTLClearColorMake(17.0 / 255.0, 23.0 / 255.0, 34.0 / 255.0, 1.0);
-
     @autoreleasepool {
-        TextureCache textures((__bridge void*)device);
-        App app(textures, fonts, font_preferences);
-
-        while (!glfwWindowShouldClose(window)) {
-            @autoreleasepool {
-                glfwPollEvents();
-                if (glfwWindowShouldClose(window))
-                    break;
-
-                // 窗口被遮挡、隐藏或最小化时不进入 Metal 绘制：nextDrawable 可能长时间等待，
-                // 阻塞 Dock / 菜单栏的退出事件以及后台网络结果处理。等事件唤醒即可。
-                const bool window_visible = (ns_window.occlusionState & NSWindowOcclusionStateVisible) != 0;
-                if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) || ns_window.miniaturized
-                    || glfwGetWindowAttrib(window, GLFW_VISIBLE) == 0 || [NSApp isHidden] || !window_visible) {
-                    glfwWaitEventsTimeout(0.05);
-                    continue;
-                }
-
-                int fb_width = 0, fb_height = 0;
-                glfwGetFramebufferSize(window, &fb_width, &fb_height);
-                if (fb_width <= 0 || fb_height <= 0) {
-                    glfwWaitEventsTimeout(0.02);
-                    continue;
-                }
-
-                layer.drawableSize = CGSizeMake(fb_width, fb_height);
-                layer.contentsScale = ns_window.backingScaleFactor;
-                id<CAMetalDrawable> drawable = [layer nextDrawable];
-                if (!drawable) {
-                    glfwWaitEventsTimeout(0.01);
-                    continue;
-                }
-
-                id<MTLCommandBuffer> command_buffer = [command_queue commandBuffer];
-                render_pass.colorAttachments[0].texture = drawable.texture;
-                id<MTLRenderCommandEncoder> encoder = [command_buffer renderCommandEncoderWithDescriptor:render_pass];
-                [encoder pushDebugGroup:@"litebili"];
-
-                ImGui_ImplMetal_NewFrame(render_pass);
-                ImGui_ImplGlfw_NewFrame();
-                ImGui::NewFrame();
-                app.update();
-                ImGui::Render();
-                ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), command_buffer, encoder);
-
-                [encoder popDebugGroup];
-                [encoder endEncoding];
-                [command_buffer presentDrawable:drawable];
-                [command_buffer commit];
-
-                FontPreferences reload_preferences;
-                if (app.takeFontReload(reload_preferences)) {
-                    ui::Fonts reloaded = ui::loadFonts(reload_preferences);
-                    app.applyFonts(reloaded);
-                }
-            }
-        }
+        NSApplication* application = [NSApplication sharedApplication];
+        NativeContext context;
+        LiteBiliAppDelegate* delegate = [[LiteBiliAppDelegate alloc] init];
+        delegate.nativeContext = &context;
+        application.delegate = delegate;
+        [application run];
+        [delegate.frameTimer invalidate];
+        delegate.frameTimer = nil;
+        delegate.nativeContext = nullptr;
+        const bool started = context.started;
+        shutdownApplication(context);
+        return started ? 0 : 1;
     }
-
-    ImGui_ImplMetal_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-    glfwDestroyWindow(window);
-    glfwTerminate();
-    return 0;
 }

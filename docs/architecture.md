@@ -3,7 +3,7 @@
 ## 分层
 
 ```text
-main.mm（GLFW + Cocoa + Metal 窗口与渲染循环）
+main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
   └─ App / AppImpl
        ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp / app_fonts.cpp
        ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp / app_ui_fonts.cpp
@@ -23,11 +23,14 @@ main.mm（GLFW + Cocoa + Metal 窗口与渲染循环）
 - CLI 客户端（同一二进制的 `--ctl` 模式）不初始化窗口，连接该套接字后退出；应用退出时停止监听线程并移除套接字文件。
 - 若已有实例在监听，新实例不抢占套接字；套接字残留但无人监听时会在启动时清理。
 
-## 窗口与退出
+## 窗口与渲染后端
 
-- 窗口关闭、菜单栏 `⌘Q` 与 Dock 的“退出”最终都由 AppKit 的终止流程转成 GLFW 的 `windowShouldClose`；主循环退出后 `AppImpl` 释放图片线程池并销毁 Metal 资源，进程结束。
-- 窗口最小化、应用隐藏或被完全遮挡时，主循环不调用 `[CAMetalLayer nextDrawable]`，只用 `glfwWaitEventsTimeout(0.05)` 等待事件。这样绘制调用不会阻塞 AppKit 处理退出事件，也避免后台空转耗电。
-- 后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
+- 平台层直接使用原生 **AppKit / Cocoa**，渲染层使用 **Metal**；不依赖 GLFW / SDL 等额外窗口库。`imgui_impl_osx` 负责鼠标、键盘、光标与剪贴板输入，`imgui_impl_metal` 负责 ImGui 顶点与纹理绘制。
+- `main.mm` 的 `LiteBiliAppDelegate` 创建 `NSWindow` 与自定义 `LiteBiliView`。视图的 backing layer 是 `CAMetalLayer`，`layer.delegate = view`；`NSApplication` 主 run loop 驱动事件，`NSTimer` 以 60Hz（Common Modes 与 Event Tracking Mode）驱动普通帧。
+- **实时缩放**：`LiteBiliView` 的 `displayLayer:` 在 AppKit 的 Core Animation 事务中被调用。此时 `window.inLiveResize` 为真，`CAMetalLayer.presentsWithTransaction = YES`；命令缓冲先 `commit`、`waitUntilScheduled`，再直接 `[drawable present]`，让新尺寸的帧和窗口边界在同一事务呈现。timer 在 live resize 期间不提交帧，避免异步帧造成拉伸或裁切。
+- 每帧从 `[view convertRectToBacking:view.bounds]` 取得实际像素尺寸更新 `drawableSize`；ImGui 的布局尺寸由 `view.bounds` 的点数决定，侧栏宽度和图标比例不随窗口缩放变化。`contentsGravity = kCAGravityTopLeft` 仅作为极端掉帧时的防拉伸保护。
+- 启动时加载字体与 ImGui 后端，创建 `TextureCache` 与 `App`。退出由 `applicationShouldTerminateAfterLastWindowClosed:` 与菜单 `⌘Q` 走 AppKit 终止流程；`[NSApp run]` 返回后停止 timer、释放 `App` / `TextureCache` 并关闭 ImGui 后端。
+- 窗口最小化、隐藏或完全被遮挡时 `canRender()` 返回 false，不调用 `nextDrawable`；timer 仍只做一次轻量检查。后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
 
 ## 线程模型
 

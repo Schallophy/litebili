@@ -12,7 +12,6 @@ endif()
 
 find_package(Threads REQUIRED)
 find_package(CURL REQUIRED)
-find_package(glfw3 3.3 REQUIRED)
 find_package(Freetype REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
@@ -49,7 +48,7 @@ target_link_libraries(litebili_core PUBLIC
 set_source_files_properties(src/image_decode_mac.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 
 # -----------------------------------------------------------------------------
-# Dear ImGui + GLFW + Metal backends
+# Dear ImGui: native AppKit platform backend + Metal renderer
 # -----------------------------------------------------------------------------
 
 add_library(litebili_imgui STATIC
@@ -57,7 +56,7 @@ add_library(litebili_imgui STATIC
     ${IMGUI_DIR}/imgui_draw.cpp
     ${IMGUI_DIR}/imgui_tables.cpp
     ${IMGUI_DIR}/imgui_widgets.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_osx.mm
     ${IMGUI_DIR}/backends/imgui_impl_metal.mm
     ${IMGUI_DIR}/misc/freetype/imgui_freetype.cpp
 )
@@ -66,9 +65,10 @@ target_include_directories(litebili_imgui PUBLIC
     ${IMGUI_DIR}/backends
     ${IMGUI_DIR}/misc/freetype
 )
-target_compile_definitions(litebili_imgui PUBLIC GLFW_INCLUDE_NONE IMGUI_ENABLE_FREETYPE)
+target_compile_definitions(litebili_imgui PUBLIC IMGUI_ENABLE_FREETYPE)
 target_compile_options(litebili_imgui PRIVATE -Wno-deprecated-declarations -Wno-arc-bridge-casts-disallowed-in-nonarc)
-target_link_libraries(litebili_imgui PUBLIC glfw Freetype::Freetype "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
+set_source_files_properties(${IMGUI_DIR}/backends/imgui_impl_osx.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+target_link_libraries(litebili_imgui PUBLIC Freetype::Freetype "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore" "-framework GameController")
 
 # -----------------------------------------------------------------------------
 # App

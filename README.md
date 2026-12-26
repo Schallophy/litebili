@@ -38,7 +38,7 @@
 环境：macOS 13+、Xcode Command Line Tools、Homebrew。
 
 ```sh
-brew install glfw freetype cmake ninja
+brew install freetype cmake ninja
 make build      # RelWithDebInfo，生成 build/litebili.app
 make run        # 打开 build/litebili.app
 make test       # 构建并运行核心测试
@@ -56,8 +56,8 @@ make test       # 构建并运行核心测试
 依赖：
 
 - 系统提供：Metal / MetalKit / QuartzCore / Cocoa / ImageIO / CoreGraphics / libcurl / CommonCrypto。
-- Homebrew 提供：GLFW 3.3+、FreeType 2.13+。
-- 已随仓库放在 `third_party/`：Dear ImGui 1.93.1（含 FreeType 字体加载器）、nlohmann/json 3.11.3、QR Code generator 1.8.0。
+- Homebrew 提供：FreeType 2.13+。
+- 已随仓库放在 `third_party/`：Dear ImGui 1.93.1（含 AppKit 平台后端、Metal 渲染后端与 FreeType 字体加载器）、nlohmann/json 3.11.3、QR Code generator 1.8.0。
 
 ## 快捷键
 
@@ -96,7 +96,7 @@ src/
   texture_cache.*          RGBA → Metal 纹理
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
-  main.mm                  GLFW + Metal 窗口与渲染循环
+  main.mm                  原生 AppKit + Metal 窗口、输入与渲染循环
 assets/                    AppIcon、透明 BrandMark、Lucide 图标字体与许可证（图标由脚本生成）
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
