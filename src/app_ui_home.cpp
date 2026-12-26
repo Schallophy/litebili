@@ -311,19 +311,28 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     const ui::ButtonState cover_state = ui::hitButtonClipped(cover_id.c_str(), p0, cover_size, clip_min, clip_max, true);
     register_link(cover_id, "视频封面", p0, cover_size);
 
-    float title_hit_width = 0.0f;
-    for (const std::string& line : title_lines)
-        title_hit_width = std::max(title_hit_width, ui::measureWidth(fonts, title_style, line));
-    const float title_hit_y = title_y + title_line_h * 0.5f - title_style.size * 0.5f;
-    const float title_hit_height = title_lines.empty() ? 0.0f
-        : (static_cast<float>(title_lines.size() - 1) * title_line_h + title_style.size);
-    const ImVec2 title_pos(pos.x, title_hit_y);
-    const ImVec2 title_size(title_hit_width, title_hit_height);
-    const ui::ButtonState title_state = title_hit_width > 0.0f && title_hit_height > 0.0f
-        ? ui::hitButtonClipped(title_id.c_str(), title_pos, title_size, clip_min, clip_max, true) : ui::ButtonState{};
-    if (title_hit_width > 0.0f && title_hit_height > 0.0f) {
-        const std::string author_label = video.author.empty() ? "未知 UP 主" : video.author;
-        register_link(title_id, author_label, title_pos, title_size);
+    // 标题按实际换行逐行建立热区：每行只覆盖自己的文字宽度，较短的第二行右侧留白不可点击。
+    struct TitleHitRegion {
+        ImVec2 pos;
+        ImVec2 size;
+        ui::ButtonState state;
+    };
+    std::vector<TitleHitRegion> title_regions;
+    title_regions.reserve(title_lines.size());
+    const std::string author_label = video.author.empty() ? "未知 UP 主" : video.author;
+    bool title_pressed = false;
+    for (size_t i = 0; i < title_lines.size(); ++i) {
+        const float line_width = ui::measureWidth(fonts, title_style, title_lines[i]);
+        if (line_width <= 0.0f)
+            continue;
+        const float line_center_y = title_y + static_cast<float>(i) * title_line_h + title_line_h * 0.5f;
+        const ImVec2 line_pos(pos.x, line_center_y - title_style.size * 0.5f);
+        const ImVec2 line_size(line_width, title_style.size);
+        const std::string line_id = i == 0 ? title_id : "##card_title_" + bvid_key + "_" + std::to_string(i + 1);
+        ui::ButtonState line_state = ui::hitButtonClipped(line_id.c_str(), line_pos, line_size, clip_min, clip_max, true);
+        register_link(line_id, author_label, line_pos, line_size);
+        title_pressed = title_pressed || line_state.pressed;
+        title_regions.push_back({line_pos, line_size, line_state});
     }
 
     const std::string author_url = authorSpaceUrl(video);
@@ -336,7 +345,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
         register_link(author_id, "UP 主", author_pos, author_size);
     }
 
-    const bool open_video = cover_state.pressed || title_state.pressed;
+    const bool open_video = cover_state.pressed || title_pressed;
     if (open_video) {
         if (platform::openUrl(watchUrl(video))) {
             const std::string short_title = ui::ellipsize(fonts, ui::type::BodySmall, video.title, 260.0f);
@@ -363,8 +372,8 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
             }
         };
         draw_region(p0, cover_size, cover_state);
-        if (title_hit_width > 0.0f && title_hit_height > 0.0f)
-            draw_region(title_pos, title_size, title_state);
+        for (const TitleHitRegion& line : title_regions)
+            draw_region(line.pos, line.size, line.state);
         if (!author_url.empty() && author_width > 0.0f)
             draw_region(author_pos, author_size, author_state);
     }

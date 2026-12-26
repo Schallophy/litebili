@@ -195,8 +195,8 @@ LITEBILI_DEBUG=1 ./build/litebili.app/Contents/MacOS/litebili        # 环境变
 ./build/litebili.app/Contents/MacOS/litebili --headless --debug --placeholders --wait 700 --screenshot /tmp/debug.png
 ```
 
-- 每张卡片分别画出 **封面、标题（按实际行数/行宽）、作者名** 三个独立命中区域，统一 `Accent` 半透明填充与 1.5pt 描边；各自 hover 时填充变深、描边 2pt，按下时进一步增强。
-- 播放量、弹幕、行间空白与卡片外留白没有命中项，也不会被标记。标题只覆盖真实存在的文字行（单行标题不会占两行热区），作者只覆盖作者名文本。
+- 每张卡片分别画出 **封面、逐行标题、作者名** 的独立命中区域，统一 `Accent` 半透明填充与 1.5pt 描边；各自 hover 时填充变深、描边 2pt，按下时进一步增强。
+- 标题换行时每一行单独成矩形，只覆盖该行实际文字的宽度；较短的第二行右侧留白不画框也不可点击。播放量、弹幕、行间空白、标题预留的第二行空位与卡片外留白均没有命中项，也不会被标记；作者只覆盖作者名文本。
 - 每个矩形都是对应 `hitButtonClipped()` 的真实可见命中区域与网格视口裁剪后的交集，滚动时被裁掉的部分不会画成可点击。
 - 仅改变绘制，不影响命中、滚动、点击、Accessibility 或无头输入。
 - **编译期隔离**：Release 与 MinSizeRel 构建强制不定义 `LITEBILI_DEBUG_MODE`，也不把 `debug_overlay.cpp` 加入目标；`AppOptions::debug_mode`、`--debug` 解析及调用点都由预处理器移除。`--debug` 在 Release 中与未知参数相同。非 Release 可用 `-DLITEBILI_ENABLE_DEBUG_UI=OFF` 主动剔除 debug 代码。

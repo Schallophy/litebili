@@ -46,7 +46,7 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 
 - CMake 在 `Release` / `MinSizeRel` 下强制 `LITEBILI_DEBUG_UI_ENABLED=OFF`；其他构建类型提供 `LITEBILI_ENABLE_DEBUG_UI` 选项（默认 ON）。只有启用时才把 `src/debug_overlay.cpp` 加入 `litebili` 并定义 `LITEBILI_DEBUG_MODE=1`。因此 Release 二进制没有 `ui::debug::drawHitRegion` 符号、没有 debug 对象文件、没有 `AppOptions::debug_mode` 字段，`--debug` 与未知参数一样被拒绝。
 - 运行时通过 `litebili --debug` 或 `LITEBILI_DEBUG=1` 开启；无头模式支持 `--headless --debug`。启动参数与字段声明都包在 `#if LITEBILI_DEBUG_MODE` 内。
-- `drawCard()` 末尾在 debug 开启时对 **封面、标题、作者名** 三个独立命中区分别调用 `ui::debug::drawHitRegion()`，矩形与各自 `hitButtonClipped()` 使用的 bounds / viewport 交集完全一致。标题区宽高按实际渲染行数与行宽计算；作者区是作者名的 Meta 布局框；统计信息与空白没有区域。填充与描边取唯一 `color::Accent`：默认 alpha 0.075 / 描边 1.5pt，hover 0.16，active 0.24 / 描边 2pt。它只叠加在最终卡片内容之上，不参与输入、滚动、AX 或布局。
+- `drawCard()` 末尾在 debug 开启时对 **封面、每一行标题、作者名** 的独立命中区分别调用 `ui::debug::drawHitRegion()`，矩形与各自 `hitButtonClipped()` 使用的 bounds / viewport 交集完全一致。每个标题行只按该行实际文字的 advance 宽度与 `CardTitle.size` 高度建立热区，较短第二行右侧留白不在热区内；作者区是作者名的 Meta 布局框；统计信息与空白没有区域。填充与描边取唯一 `color::Accent`：默认 alpha 0.075 / 描边 1.5pt，hover 0.16，active 0.24 / 描边 2pt。它只叠加在最终卡片内容之上，不参与输入、滚动、AX 或布局。
 - `make debug` 以 `--debug` 启动开发构建；`make release` 输出到 `build-release/`，不包含任何 debug 代码或文案。
 
 ## 线程模型
@@ -72,7 +72,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 
 - `BatchFeed` 维护连续视频队列与当前窗口起点；每批窗口固定 8 个（4 列 × 2 行），接口返回的尾巴可以不足 8 个。
 - 页面在 `drawMain()` 里计算标题、批次导航条、视频网格的位置；`drawGrid()` 只按槽位 0..7 绘制 `itemInCurrentBatch(slot)`。
-- 卡片没有独立 ImGui 子窗口，也没有覆盖整张卡片的命中项：在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据，再注册三个互不重叠的命中区域。封面（含推荐理由 / 时长角标）与标题都调用 `platform::openUrl(watchUrl(video))` 打开视频页；作者名仅在 B 站 `owner.mid` 有效时调用 `authorSpaceUrl(video)` 打开 `https://space.bilibili.com/<mid>`。播放量、弹幕、标题第二行留白、行间空白与卡片边缘均无命中效果。卡片不做悬停底色变化，只在可点击区域使用手型光标。
+- 卡片没有独立 ImGui 子窗口，也没有覆盖整张卡片的命中项：在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据，再为封面、每个实际标题行、作者名分别注册互不重叠的命中区域。标题每行热区宽 = 该行 `measureWidth(CardTitle, line)`，高 = `CardTitle.size`，以该行中心定位；单行标题没有第二行热区，换行的较短第二行也只有文字宽度可点。封面（含推荐理由 / 时长角标）与任一标题行都调用 `platform::openUrl(watchUrl(video))` 打开视频页；作者名仅在 B 站 `owner.mid` 有效时调用 `authorSpaceUrl(video)` 打开 `https://space.bilibili.com/<mid>`。播放量、弹幕、标题第二行留白、行间空白与卡片边缘均无命中效果。卡片不做悬停底色变化，只在可点击区域使用手型光标。
 - 封面框宽度来自四列网格，高度始终为 `card_w * 9 / 16`，整张 16:9 纹理铺满，不做非等比缩放。两行卡片与行间距组成内容高度；内容高于网格视口时启用纵向滚动（`FeedSession::scroll_offset`），鼠标滚轮在首页网格区域调整偏移，右侧绘制滚动条，卡片通过 `PushClipRect` 裁剪绘制并用 `hitButtonClipped()` 把命中区限制在可见部分。切换 / 刷新批次时滚动位置回到顶部。
 - 封面来自 CDN 的 `480w_270h_1c.jpg` 规格，由 `ImageLoader` 下载并用 ImageIO 解码成不透明 RGBA8；`TextureCache` 以 URL 为键缓存 Metal 纹理。加载中或加载失败时显示单一纯色圆角占位。运行中可用 `--ctl placeholders [on|off|toggle]` 强制视频卡片只显示纯色占位并跳过封面请求，也可立即恢复封面。
 
@@ -131,7 +131,7 @@ tickLogin()  （每 ~2s，单飞）
 - **系统 UI tree / Accessibility**：自绘 ImGui 控件对 AppKit 默认不可见，VoiceOver / CUA 只能看到空窗口。`accessibility.h/.cpp` 提供 `ui::a11y` 每帧快照：`Group` / `Button` / `TextField` / `StaticText` / `Link` 节点包含稳定 ID、parent、label、value、help、视口点坐标与 enabled / selected / focused / editable。`AppImpl::update()` 在绘制前 `beginFrame()`，侧栏、首页批次栏与视频卡片、设置页、扫码登录弹窗在绘制时登记语义节点（`ui::button` 自动登记，原始 `hitButton` 调用点显式登记，字体输入框登记为可编辑 `AXTextField`），绘制结束 `endFrame()` 过滤出当前页面或模态分组。
   - `main.mm` 的 `LiteBiliAXPressableElement : LiteBiliAXElement` 把按钮 / 链接映射为 `NSAccessibilityButtonRole` / `NSAccessibilityLinkRole`，仅这类节点支持 `AXPress`；分组、静态文本和输入框不宣称 press；`AXTextField` 的 `AXValue` 回显输入内容。`LiteBiliView` 自身是 `AXGroup` 根，`publishAccessibility()` 每帧复用按 ID 缓存的元素、更新屏幕 `AXFrame`（把左上原点的 ImGui 点坐标换算为主屏左下的 AppKit 屏幕坐标）并重建 parent / children。
   - 原生动作不直接改状态：`AXPress` 只把规范 ID 排队，下一帧对应 `hitButton()` / `ui::button()` 像鼠标点击一样消费 `state.pressed`；`AXSetValue` 把字符串排队，字体输入框绘制时消费并进入编辑会话，随后候选选项同样可通过 `AXPress` 应用。`endFrame()` 清空未消费动作，避免状态变化后误触；模态弹窗打开时仅发布模态分组子树。
-  - 每张卡片发布三个 `AXLink`：`card_cover_<序号>_<bvid>`（label 为视频标题，value `视频封面`）、`card_<序号>_<bvid>`（标题链接，label 为标题，value 为 UP 主）、`card_author_<序号>_<bvid>`（label 为 UP 主名，value `UP 主`，仅 owner.mid 有效时存在），frame 与各自可点击区域一致。按钮标题取自 `ButtonSpec.label`（纯图标按钮取 `TooltipSpec.label`），输入框、分组及卡片带稳定 `AXIdentifier` 便于自动化定位。原生窗口红绿黄按钮仍由 AppKit 提供。
+  - 每张卡片发布封面 / 标题行 / 作者三类 `AXLink`：`card_cover_<序号>_<bvid>`（label 为视频标题，value `视频封面`）、`card_<序号>_<bvid>`（第一行标题，label 为完整标题，value 为 UP 主）、`card_title_<序号>_<bvid>_2`（换行后的第二行标题，frame 只覆盖第二行实际文字宽度）、`card_author_<序号>_<bvid>`（label 为 UP 主名，value `UP 主`，仅 owner.mid 有效时存在），每个 frame 与各自可点击区域一致。按钮标题取自 `ButtonSpec.label`（纯图标按钮取 `TooltipSpec.label`），输入框、分组及卡片带稳定 `AXIdentifier` 便于自动化定位。原生窗口红绿黄按钮仍由 AppKit 提供。
 - **图标**：界面图标来自随包的 Lucide 字体 `assets/fonts/lucide/lucide.woff2`（`lucide-static@1.96.0`，ISC，许可证在 `assets/fonts/lucide/LICENSE`）。CMake 把字体与许可证拷进应用包 `Contents/Resources/`，`platform::resourcePath()` 定位，`FontFile` 以只读 `mmap` 打开。
   - `loadFonts()` 将 Lucide 加载为独立的 `Fonts::icons`，不合并进正文 / 粗体字体，也不改变 `io.FontDefault`。正文字体与自定义字体逻辑不受影响。
   - `ui::icon()` 把 `ui::Icon` 枚举映射到 Lucide 名称对应的私有区码位（`sparkles`、`flame`、`refresh-cw`、`chevron-left` / `chevron-right`、`play`、`x`、`square-arrow-out-up-right`、`message-square-text`、`qr-code`、`check`、`circle-alert`、`user`、`case-sensitive`），编码为 UTF-8 后按目标像素尺寸交给 FreeType 动态栅格化。
