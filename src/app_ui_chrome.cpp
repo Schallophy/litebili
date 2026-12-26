@@ -38,11 +38,14 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
     const float H = display.y;
     dl->AddRectFilled(ImVec2(0, 0), ImVec2(kRailWidth, H), ui::color::RailBg);
 
-    // 品牌：顶部留出 macOS 红绿灯的位置。
-    const ImVec2 brand_pos(24.0f, 50.0f);
-    dl->AddCircleFilled(ImVec2(brand_pos.x + 5.0f, brand_pos.y + 14.0f), 4.5f, ui::color::Pink);
-    ui::text(dl, fonts, ui::type::Brand, ImVec2(brand_pos.x + 17.0f, brand_pos.y - 3.0f), ui::color::RailText, "LiteBili");
-    ui::text(dl, fonts, ui::type::Footnote, ImVec2(brand_pos.x, brand_pos.y + 39.0f), ui::color::RailMuted, "轻量逛 B 站");
+    // 品牌：只显示透明底的 LiteBili 图形，顶部留出 macOS 红绿灯的位置。
+    const ImTextureID brand_texture = textures.get(kBrandMarkTexture);
+    if (brand_texture != ImTextureID_Invalid) {
+        constexpr float kBrandWidth = 80.0f;
+        constexpr float kBrandAspect = 608.0f / 540.0f; // 与 BrandMark.png 的裁切尺寸一致
+        const ImVec2 brand_min(24.0f, 44.0f);
+        dl->AddImage(brand_texture, brand_min, brand_min + ImVec2(kBrandWidth, kBrandWidth / kBrandAspect));
+    }
 
     // 导航
     struct NavItem {

@@ -97,7 +97,7 @@ src/
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
   main.mm                  GLFW + Metal 窗口与渲染循环
-assets/                    AppIcon.icns / 1024 源图（由脚本生成）与 Lucide 图标字体、许可证
+assets/                    AppIcon、透明 BrandMark、Lucide 图标字体与许可证（图标由脚本生成）
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
   test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好存储、字体枚举、Tooltip 定位与时序
@@ -107,10 +107,10 @@ docs/
 third_party/               随仓库的第三方源码与许可证
 ```
 
-图标由代码绘制，修改参数后重新生成：
+应用图标与侧栏透明品牌图形由脚本一起生成，修改参数后重新生成：
 
 ```sh
-python3 scripts/generate_icon.py   # 需要 Pillow 与 macOS iconutil
+python3 scripts/generate_icon.py   # 生成 AppIcon.icns、AppIcon-1024.png、BrandMark.png；需要 Pillow 与 macOS iconutil
 ```
 
 ## 数据与隐私

@@ -109,6 +109,9 @@ tickLogin()  （每 ~2s，单飞）
   - `ui::icon()` 把 `ui::Icon` 枚举映射到 Lucide 名称对应的私有区码位（`sparkles`、`flame`、`refresh-cw`、`chevron-left` / `chevron-right`、`play`、`x`、`square-arrow-out-up-right`、`message-square-text`、`qr-code`、`check`、`circle-alert`、`user`、`case-sensitive`），编码为 UTF-8 后按目标像素尺寸交给 FreeType 动态栅格化。
   - `ui::spinner()` 复用 `icon()`：`rotation` 非零时，绕 `center` 旋转本次 `AddText` 新增的顶点，实现旋转刷新图标。
   - 界面图标只通过 Lucide 字体绘制，不再保留自绘矢量回退；字体或码位缺失时 `ui::icon()` 直接返回。
+- **品牌图形**：侧栏顶部只显示 `assets/BrandMark.png`，不再绘制 “LiteBili” 文字和“轻量逛 B 站”副标题。图形与 AppIcon 同源，由 `scripts/generate_icon.py` 的 `draw_icon(with_background=False)` 生成：只保留白色电视轮廓与粉色切角，裁掉空白并输出透明 RGBA，不带黑色圆角方底。
+  - CMake 把 `BrandMark.png` 拷入 `Contents/Resources/`；`AppImpl::loadBrandMark()` 启动时读取文件，调用 `decodeImageRgba(..., preserve_alpha=true)` 经 ImageIO 解码，并把 CoreGraphics 的预乘 alpha 还原为直通 RGBA 后上传到 `TextureCache`。
+  - `drawSidebar()` 用 `ImDrawList::AddImage` 按 80px 宽、`608:540` 比例绘制；背景是侧栏自身颜色，图标区域没有独立底色或黑框。
 - **Tooltip**：
   - `ButtonSpec::tooltip` 是结构化 `TooltipSpec`：`label` 主文案、`shortcut` 快捷键、`detail` 说明行、可选 `icon`。`shortcut` 用空格分隔多个键帽（如 `"⌘ ←"`），`Esc` 这类单词按键单独成一枚键帽。
   - `ui::button()` 在命中测试后向 `ui::tooltip::submit()` 提交候选；`AppImpl::update()` 每帧先 `beginFrame()`，根界面与弹窗绘制完后、Toast 之前，在 Foreground draw list 上 `draw()` 至多一个提示。不创建 ImGui 窗口，不参与命中测试，不拦截鼠标或滚动。

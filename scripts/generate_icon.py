@@ -67,14 +67,15 @@ def rounded_mask(rect: tuple[float, float, float, float], radius: float, fill: i
     return mask
 
 
-def draw_icon() -> Image.Image:
+def draw_icon(with_background: bool = True) -> Image.Image:
     canvas_size = SIZE * SS
     icon = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
 
-    # 1. Solid rounded-square background.
-    background_mask = rounded_mask(ICON_BOX, ICON_RADIUS)
-    background = Image.new("RGBA", (canvas_size, canvas_size), BG)
-    icon.paste(background, (0, 0), background_mask)
+    # 1. Solid rounded-square background (optional: the sidebar mark is transparent).
+    if with_background:
+        background_mask = rounded_mask(ICON_BOX, ICON_RADIUS)
+        background = Image.new("RGBA", (canvas_size, canvas_size), BG)
+        icon.paste(background, (0, 0), background_mask)
 
     # 2. White TV frame: antennae, outer rounded rectangle, inner cut-out.
     frame_mask = Image.new("L", (canvas_size, canvas_size), 0)
@@ -162,6 +163,22 @@ def main() -> int:
     master_path = assets / "AppIcon-1024.png"
     master.save(master_path)
 
+    # 透明品牌图形：只保留白色电视轮廓与粉色切角，裁掉画布留白，供侧栏使用。
+    mark = draw_icon(with_background=False)
+    bounds = mark.getbbox()
+    if bounds is None:
+        print("brand mark is empty", file=sys.stderr)
+        return 1
+    padding = 32
+    crop = (
+        max(0, bounds[0] - padding),
+        max(0, bounds[1] - padding),
+        min(SIZE, bounds[2] + padding),
+        min(SIZE, bounds[3] + padding),
+    )
+    mark_path = assets / "BrandMark.png"
+    mark.crop(crop).save(mark_path)
+
     temp_dir = Path(tempfile.mkdtemp(prefix="litebili-icon-"))
     iconset = temp_dir / "litebili.iconset"
     iconset.mkdir()
@@ -178,7 +195,7 @@ def main() -> int:
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
 
-    print(f"wrote {master_path.relative_to(root)} and assets/AppIcon.icns")
+    print(f"wrote {master_path.relative_to(root)}, assets/BrandMark.png and assets/AppIcon.icns")
     return 0
 
 

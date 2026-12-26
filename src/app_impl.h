@@ -28,6 +28,7 @@
 inline constexpr float kRailWidth = 212.0f;
 inline constexpr double kPollIntervalSeconds = 2.0;
 inline constexpr double kToastSeconds = 3.4;
+inline constexpr const char* kBrandMarkTexture = "asset:BrandMark.png";
 
 inline int64_t unixNow()
 {
@@ -162,6 +163,7 @@ struct AppImpl {
     void update();
 
     // --- 异步结果 ---
+    void loadBrandMark();
     void drainAsync();
     void ensureImage(const std::string& url, int max_size);
     void handleFeedResult(FeedFetchResult& result);

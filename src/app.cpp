@@ -1,6 +1,10 @@
 #include "app_impl.h"
 
+#include "image_decode.h"
+
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -20,6 +24,7 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
     popular_session.kind = FeedKind::Popular;
     const int64_t now = unixNow();
     recommend_session.recommend_cursor = makeRecommendCursor(now);
+    loadBrandMark();
     loadStoredAccount();
     ensureSessionStarted(recommend_session);
     if (!fonts.notice.empty())
@@ -50,6 +55,28 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
 FeedSession& AppImpl::activeSession()
 {
     return active_kind == FeedKind::Recommend ? recommend_session : popular_session;
+}
+
+void AppImpl::loadBrandMark()
+{
+    // 侧栏品牌图形是随包的透明 PNG：启动时一次性解码并上传为纹理，不经过网络。
+    const std::string path = platform::resourcePath("BrandMark.png");
+    if (path.empty() || textures.contains(kBrandMarkTexture))
+        return;
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        return;
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    DecodedImage decoded;
+    if (!decodeImageRgba(bytes, 256, decoded, true))
+        return;
+    ImageResult image;
+    image.key = kBrandMarkTexture;
+    image.width = decoded.width;
+    image.height = decoded.height;
+    image.rgba = std::move(decoded.rgba);
+    image.ok = true;
+    textures.upload(image);
 }
 
 void AppImpl::ensureImage(const std::string& url, int max_size)
