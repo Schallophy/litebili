@@ -645,6 +645,16 @@ ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
     return state;
 }
 
+ButtonState hitButtonClipped(const char* id, ImVec2 pos, ImVec2 size, ImVec2 clip_min, ImVec2 clip_max,
+                             bool enabled)
+{
+    const ImVec2 lo(std::max(pos.x, clip_min.x), std::max(pos.y, clip_min.y));
+    const ImVec2 hi(std::min(pos.x + size.x, clip_max.x), std::min(pos.y + size.y, clip_max.y));
+    if (hi.x <= lo.x || hi.y <= lo.y)
+        return {};
+    return hitButton(id, lo, hi - lo, enabled);
+}
+
 ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const ButtonSpec& spec, double time)
 {
     ButtonResult result;

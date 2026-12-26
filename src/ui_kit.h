@@ -178,6 +178,9 @@ struct ButtonState {
 
 // 底层可点击区域。只负责命中/hover/active/focus，视觉由调用方绘制（卡片、导航项、弹窗遮罩等）。
 ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled = true);
+// 命中区域先与可见裁剪矩形求交，供滚动容器里的卡片使用。
+ButtonState hitButtonClipped(const char* id, ImVec2 pos, ImVec2 size, ImVec2 clip_min, ImVec2 clip_max,
+                             bool enabled = true);
 
 // 自绘 Tooltip 的结构化内容。shortcut 用空格分隔多个键帽，例如 "⌘ ←"。
 struct TooltipSpec {

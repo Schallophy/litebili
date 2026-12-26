@@ -22,6 +22,7 @@ void AppImpl::resetSession(FeedSession& session, bool start_now)
     session.initial_failed = false;
     session.no_new_retries_left = 0;
     session.pending_refresh_first = false;
+    session.scroll_offset = 0.0f;
     session.popular_next_page = 1;
     session.recommend_cursor = makeRecommendCursor(unixNow());
     if (start_now)
@@ -70,8 +71,10 @@ void AppImpl::maybePrefetch(FeedSession& session)
 
 void AppImpl::onPrev(FeedSession& session)
 {
-    if (session.feed.pressPrev())
+    if (session.feed.pressPrev()) {
+        session.scroll_offset = 0.0f;
         maybePrefetch(session);
+    }
 }
 
 void AppImpl::onNext(FeedSession& session)
@@ -79,6 +82,8 @@ void AppImpl::onNext(FeedSession& session)
     if (session.feed.empty() || session.feed.isBusy())
         return;
     const NextDecision decision = session.feed.pressNext();
+    if (decision != NextDecision::Ignored)
+        session.scroll_offset = 0.0f;
     if (decision == NextDecision::MovedBuffered) {
         maybePrefetch(session);
     } else if (decision == NextDecision::StartExplicit) {
@@ -95,6 +100,8 @@ void AppImpl::onRefresh(FeedSession& session)
     if (session.feed.empty() || session.feed.isBusy())
         return;
     const RefreshDecision decision = session.feed.pressRefresh();
+    if (decision != RefreshDecision::Ignored)
+        session.scroll_offset = 0.0f;
     if (decision == RefreshDecision::StartRefresh) {
         session.no_new_retries_left = 1;
         session.pending_refresh_first = true;

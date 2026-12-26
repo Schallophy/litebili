@@ -132,6 +132,7 @@ struct FeedSession {
     bool initial_failed = false;
     int no_new_retries_left = 0;
     bool pending_refresh_first = false;
+    float scroll_offset = 0.0f; // 首页网格纵向滚动偏移（仅内容高于视口时生效）
 };
 
 struct PalettePair {
@@ -219,7 +220,7 @@ struct AppImpl {
     void drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_x, float center_y, double now);
     void drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now);
     void drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_index, ImVec2 pos, float card_width,
-                  float cover_height, double now);
+                  float cover_height, ImVec2 clip_min, ImVec2 clip_max, double now);
     void drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, float rounding) const;
     void drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width, float height, double now) const;
     void drawErrorState(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height);

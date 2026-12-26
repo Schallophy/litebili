@@ -41,6 +41,12 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
     // 视频网格区域
     const float grid_top = 152.0f;
     const float grid_height = display.y - grid_top - 24.0f;
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!feed.empty() && !login_open && !font_dialog_open && io.MouseWheel != 0.0f
+        && io.MousePos.x >= kRailWidth && io.MousePos.x <= display.x
+        && io.MousePos.y >= grid_top && io.MousePos.y <= display.y) {
+        session.scroll_offset -= io.MouseWheel * 56.0f;
+    }
     if (!feed.empty()) {
         drawGrid(dl, session, x0, grid_top, content_w, grid_height, now);
     } else if (session.initial_failed) {
@@ -169,11 +175,17 @@ void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top
     const float column_gap = 18.0f;
     const float row_gap = 18.0f;
     const float card_w = (width - 3.0f * column_gap) / 4.0f;
-    const float normal_cover_h = card_w * 9.0f / 16.0f;
-    const float max_cover_h = (height - row_gap) * 0.5f - kCardTextBlockHeight;
-    const float cover_h = std::max(76.0f, std::min(normal_cover_h, max_cover_h));
+    // 封面始终 16:9；高度不足时由网格纵向滚动消化，不压缩封面。
+    const float cover_h = card_w * 9.0f / 16.0f;
     const float card_h = cover_h + kCardTextBlockHeight;
+    const float content_h = 2.0f * card_h + row_gap;
+    const float max_scroll = std::max(0.0f, content_h - height);
+    session.scroll_offset = std::clamp(session.scroll_offset, 0.0f, max_scroll);
+    const float scroll = session.scroll_offset;
+    const ImVec2 clip_min(x0, top);
+    const ImVec2 clip_max(x0 + width, top + height);
 
+    dl->PushClipRect(clip_min, clip_max, true);
     for (size_t slot = 0; slot < kBatchSize; ++slot) {
         const VideoItem* video = feed.itemInCurrentBatch(slot);
         if (!video)
@@ -181,8 +193,21 @@ void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top
         const size_t column = slot % 4;
         const size_t row = slot / 4;
         const ImVec2 pos(x0 + static_cast<float>(column) * (card_w + column_gap),
-                         top + static_cast<float>(row) * (card_h + row_gap));
-        drawCard(dl, *video, feed.batchStart() + slot, pos, card_w, cover_h, now);
+                         top + static_cast<float>(row) * (card_h + row_gap) - scroll);
+        if (pos.y + card_h <= top || pos.y >= top + height)
+            continue;
+        drawCard(dl, *video, feed.batchStart() + slot, pos, card_w, cover_h, clip_min, clip_max, now);
+    }
+    dl->PopClipRect();
+
+    if (max_scroll > 0.0f) {
+        const float track_x = x0 + width + 10.0f;
+        const float thumb_h = std::clamp(height * height / content_h, 36.0f, height);
+        const float thumb_y = top + (scroll / max_scroll) * (height - thumb_h);
+        dl->AddRectFilled(ImVec2(track_x, top), ImVec2(track_x + 4.0f, top + height),
+                          ui::withAlpha(ui::color::Muted, 0.22f), 2.0f);
+        dl->AddRectFilled(ImVec2(track_x, thumb_y), ImVec2(track_x + 4.0f, thumb_y + thumb_h),
+                          ui::withAlpha(ui::color::Muted, 0.56f), 2.0f);
     }
 }
 
@@ -192,7 +217,7 @@ void AppImpl::drawCoverPlaceholder(ImDrawList* dl, ImVec2 p0, ImVec2 p1, float r
 }
 
 void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_index, ImVec2 pos, float card_width,
-                         float cover_height, double now)
+                         float cover_height, ImVec2 clip_min, ImVec2 clip_max, double now)
 {
     (void)now;
     if (!options.show_placeholders)
@@ -200,7 +225,8 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
 
     const float card_height = cover_height + kCardTextBlockHeight;
     const std::string id = "##card_" + std::to_string(queue_index) + "_" + video.bvid;
-    const ui::ButtonState state = ui::hitButton(id.c_str(), pos, ImVec2(card_width, card_height), true);
+    const ui::ButtonState state = ui::hitButtonClipped(id.c_str(), pos, ImVec2(card_width, card_height),
+                                                       clip_min, clip_max, true);
 
     const ImVec2 p0 = pos;
     const ImVec2 p1(pos.x + card_width, pos.y + cover_height);
