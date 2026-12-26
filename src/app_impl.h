@@ -213,7 +213,8 @@ struct AppImpl {
     void drawMain(ImDrawList* dl, ImVec2 display, double now);
     void drawSettings(ImDrawList* dl, ImVec2 display, double now);
     void drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, double now);
-    void drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_x, float center_y, double now);
+    void drawBatchStatus(ImDrawList* dl, const FeedSession& session, ImVec2 origin, double now);
+    void drawBatchCounter(ImDrawList* dl, const BatchFeed& feed, float center_x, float center_y);
     void drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now);
     void drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_index, ImVec2 pos, float card_width,
                   float cover_height, ImVec2 clip_min, ImVec2 clip_max, double now);

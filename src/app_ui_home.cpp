@@ -16,6 +16,11 @@
 namespace {
 
 constexpr float kCardTextBlockHeight = 104.0f;
+constexpr float kBatchBarWidth = 312.0f;
+constexpr float kBatchBarHeight = 44.0f;
+constexpr float kBatchBarTop = 88.0f;
+constexpr float kGridTop = 152.0f;
+constexpr float kGridFooterHeight = 48.0f;
 
 } // namespace
 
@@ -42,36 +47,35 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
     ui::textMid(dl, fonts, ui::type::BodySmall, x1 - date_w, top + 20.0f, ui::color::Muted, date);
     ui::a11y::addStaticText("page_date", date, {x1 - date_w, top + 9.0f, date_w, ui::type::BodySmall.size});
 
-    // 批次导航条与右侧状态
-    const float bar_y = 88.0f;
-    drawBatchBar(dl, session, ImVec2(x0, bar_y), now);
-    drawBatchStatus(dl, session, x1, bar_y + 22.0f, now);
+    // 第二行：左侧只保留会变化的状态，批次导航条靠右对齐。
+    drawBatchStatus(dl, session, ImVec2(x0, kBatchBarTop + kBatchBarHeight * 0.5f), now);
+    drawBatchBar(dl, session, ImVec2(x1 - kBatchBarWidth, kBatchBarTop), now);
 
-    // 视频网格区域
-    const float grid_top = 152.0f;
-    const float grid_height = display.y - grid_top - 24.0f;
+    // 视频网格区域；底部留出批次计数的固定页脚，不与滚动内容重叠。
+    const float grid_height = std::max(0.0f, display.y - kGridTop - kGridFooterHeight);
     const ImGuiIO& io = ImGui::GetIO();
     if (!feed.empty() && !login_open && !font_dialog_open && io.MouseWheel != 0.0f
         && io.MousePos.x >= kRailWidth && io.MousePos.x <= display.x
-        && io.MousePos.y >= grid_top && io.MousePos.y <= display.y) {
+        && io.MousePos.y >= kGridTop && io.MousePos.y <= kGridTop + grid_height) {
         session.scroll_offset -= io.MouseWheel * 56.0f;
     }
     if (!feed.empty()) {
-        drawGrid(dl, session, x0, grid_top, content_w, grid_height, now);
+        drawBatchCounter(dl, feed, (x0 + x1) * 0.5f, display.y - kGridFooterHeight * 0.5f);
+        drawGrid(dl, session, x0, kGridTop, content_w, grid_height, now);
     } else if (session.initial_failed) {
-        drawErrorState(dl, session, x0, grid_top, content_w, grid_height);
+        drawErrorState(dl, session, x0, kGridTop, content_w, grid_height);
     } else {
-        drawSkeletonGrid(dl, x0, grid_top, content_w, grid_height, now);
+        drawSkeletonGrid(dl, x0, kGridTop, content_w, grid_height, now);
     }
 }
 
 void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, double now)
 {
     BatchFeed& feed = session.feed;
-    const float bar_w = 312.0f;
-    const float bar_h = 44.0f;
-    dl->AddRectFilled(origin, origin + ImVec2(bar_w, bar_h), ui::color::Surface, bar_h * 0.5f);
-    dl->AddRect(origin, origin + ImVec2(bar_w, bar_h), ui::color::Line, bar_h * 0.5f, 0, ui::stroke::hairline);
+    dl->AddRectFilled(origin, origin + ImVec2(kBatchBarWidth, kBatchBarHeight), ui::color::Surface,
+                      kBatchBarHeight * 0.5f);
+    dl->AddRect(origin, origin + ImVec2(kBatchBarWidth, kBatchBarHeight), ui::color::Line,
+                kBatchBarHeight * 0.5f, 0, ui::stroke::hairline);
 
     const bool busy = feed.isBusy();
     const bool refresh_spinning = feed.pending() == FetchPurpose::AppendNewBatch
@@ -118,22 +122,9 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
         onNext(session);
 }
 
-void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_x, float center_y, double now)
+void AppImpl::drawBatchStatus(ImDrawList* dl, const FeedSession& session, ImVec2 origin, double now)
 {
     const BatchFeed& feed = session.feed;
-    float cursor = right_x;
-
-    if (!feed.empty()) {
-        const std::string batch = "第 " + std::to_string(feed.currentIndex() + 1) + " / "
-            + std::to_string(feed.batchCount()) + " 批";
-        const float w = ui::measureWidth(fonts, ui::type::Meta, batch);
-        ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, batch);
-        ui::a11y::addStaticText("batch_counter", batch, {cursor - w, center_y - 11.0f, w, 22.0f});
-        cursor -= w + 16.0f;
-        dl->AddLine(ImVec2(cursor, center_y - 7.0f), ImVec2(cursor, center_y + 7.0f), ui::color::LineStrong, ui::stroke::hairline);
-        cursor -= 16.0f;
-    }
-
     std::string status;
     ImU32 dot_color = ui::color::Subtle;
     bool pulse = false;
@@ -158,8 +149,8 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
         dot_color = ui::color::Accent;
         pulse = true;
     } else if (feed.nextRoundReady()) {
-        status = "下一轮已预载";
-        dot_color = ui::color::Green;
+        // 预载成功是静默的后台行为，不再常驻显示“下一轮已预载”。
+        return;
     } else if (feed.aheadCount() > 0) {
         status = "下一轮预载未完成";
         dot_color = ui::color::Amber;
@@ -168,16 +159,30 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
         dot_color = ui::color::Subtle;
     }
 
+    const float center_y = origin.y;
+    const float text_x = origin.x + 14.0f;
+    const float dot_x = origin.x + 4.0f;
     const float w = ui::measureWidth(fonts, ui::type::Meta, status);
     float alpha = 1.0f;
     if (pulse)
         alpha = 0.55f + 0.45f * (0.5f + 0.5f * std::sin(static_cast<float>(now) * 4.2f));
-    const float dot_x = cursor - w - 14.0f;
     if (pulse)
         dl->AddCircleFilled(ImVec2(dot_x, center_y), 6.0f, ui::withAlpha(dot_color, 0.16f * alpha));
     dl->AddCircleFilled(ImVec2(dot_x, center_y), 3.5f, ui::withAlpha(dot_color, pulse ? alpha : 1.0f));
-    ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, status);
-    ui::a11y::addStaticText("batch_status", status, {dot_x - 6.0f, center_y - 11.0f, cursor - dot_x + 6.0f, 22.0f});
+    ui::textMid(dl, fonts, ui::type::Meta, text_x, center_y, ui::color::Muted, status);
+    ui::a11y::addStaticText("batch_status", status,
+                            {origin.x - 2.0f, center_y - 11.0f, 16.0f + w, 22.0f});
+}
+
+void AppImpl::drawBatchCounter(ImDrawList* dl, const BatchFeed& feed, float center_x, float center_y)
+{
+    if (feed.empty())
+        return;
+    const std::string batch = "第 " + std::to_string(feed.currentIndex() + 1) + " / "
+        + std::to_string(feed.batchCount()) + " 批";
+    const float w = ui::measureWidth(fonts, ui::type::Meta, batch);
+    ui::textMid(dl, fonts, ui::type::Meta, center_x - w * 0.5f, center_y, ui::color::Muted, batch);
+    ui::a11y::addStaticText("batch_counter", batch, {center_x - w * 0.5f, center_y - 11.0f, w, 22.0f});
 }
 
 void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now)
