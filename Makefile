@@ -6,7 +6,7 @@ NINJA ?= $(HOMEBREW_PREFIX)/bin/ninja
 GENERATOR ?= Ninja
 BUILD_TYPE ?= RelWithDebInfo
 
-.PHONY: configure build run test clean
+.PHONY: configure build run debug test release clean
 
 configure:
 	$(CMAKE) -S . -B $(BUILD) -G $(GENERATOR) -DCMAKE_MAKE_PROGRAM=$(NINJA) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE) -DCMAKE_PREFIX_PATH=$(HOMEBREW_PREFIX)
@@ -17,9 +17,16 @@ build: configure
 run: build
 	open $(BUILD)/litebili.app
 
+debug: build
+	open -n "$(BUILD)/litebili.app" --args --debug
+
 test: configure
 	$(CMAKE) --build $(BUILD) --target litebili_tests
 	$(CTEST) --test-dir $(BUILD) --output-on-failure
 
+release:
+	$(CMAKE) -S . -B build-release -G $(GENERATOR) -DCMAKE_MAKE_PROGRAM=$(NINJA) -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$(HOMEBREW_PREFIX)
+	$(CMAKE) --build build-release
+
 clean:
-	rm -rf $(BUILD)
+	rm -rf $(BUILD) build-release

@@ -136,6 +136,10 @@ int runControlCli(int argc, char** argv)
     return 0;
 }
 
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+bool gLaunchDebugMode = false;
+#endif
+
 struct NativeContext {
     NSWindow* window = nil;
     LiteBiliView* view = nil;
@@ -554,6 +558,10 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     context.textures = std::make_unique<TextureCache>((__bridge void*)device);
     AppOptions app_options;
     app_options.appearance_mode = appearance_mode;
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+    const char* debug_env = std::getenv("LITEBILI_DEBUG");
+    app_options.debug_mode = gLaunchDebugMode || (debug_env && std::string(debug_env) == "1");
+#endif
     context.app = std::make_unique<App>(*context.textures, fonts, font_preferences, app_options);
 
     if (!ImGui_ImplOSX_Init(view)) {
@@ -680,6 +688,12 @@ void shutdownApplication(NativeContext& context)
 
 int main(int argc, char** argv)
 {
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+    if (argc == 2 && std::string(argv[1]) == "--debug") {
+        gLaunchDebugMode = true;
+        --argc;
+    }
+#endif
     if (argc > 1) {
         if (std::string(argv[1]) == "--ctl")
             return runControlCli(argc, argv);

@@ -1,5 +1,8 @@
 #include "app_impl.h"
 #include "accessibility.h"
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+#include "debug_overlay.h"
+#endif
 #include "format.h"
 #include "platform.h"
 #include "texture_cache.h"
@@ -305,6 +308,14 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
             showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::DangerOnDark);
         }
     }
+
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+    if (options.debug_mode) {
+        // 实际可点击区域就是 hitButtonClipped 与可见网格裁剪后的交集。
+        ui::debug::drawHitRegion(dl, ImVec2(card_left, card_top), ImVec2(card_right, card_bottom),
+                                 state.hovered, state.active);
+    }
+#endif
 }
 
 void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width, float height, double now) const

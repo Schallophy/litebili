@@ -42,6 +42,13 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 - 透明标题栏被全尺寸内容视图覆盖，顶部 28pt 由 `LiteBiliView mouseDown:` 接管：双击时读取 `AppleActionOnDoubleClick`，`Minimize` 调 `performMiniaturize:`，`None` 忽略，其余按系统默认调用 `performZoom:` 在标准窗口与当前尺寸间切换。主菜单“文件 → 关闭窗口”绑定 `performClose:` 与 `⌘W`。
 - 窗口最小化、隐藏或完全被遮挡时 `canRender()` 返回 false，不调用 `nextDrawable`；timer 仍只做一次轻量检查。后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
 
+## Debug 模式（编译期隔离）
+
+- CMake 在 `Release` / `MinSizeRel` 下强制 `LITEBILI_DEBUG_UI_ENABLED=OFF`；其他构建类型提供 `LITEBILI_ENABLE_DEBUG_UI` 选项（默认 ON）。只有启用时才把 `src/debug_overlay.cpp` 加入 `litebili` 并定义 `LITEBILI_DEBUG_MODE=1`。因此 Release 二进制没有 `ui::debug::drawHitRegion` 符号、没有 debug 对象文件、没有 `AppOptions::debug_mode` 字段，`--debug` 与未知参数一样被拒绝。
+- 运行时通过 `litebili --debug` 或 `LITEBILI_DEBUG=1` 开启；无头模式支持 `--headless --debug`。启动参数与字段声明都包在 `#if LITEBILI_DEBUG_MODE` 内。
+- `drawCard()` 末尾在 debug 开启时调用 `ui::debug::drawHitRegion()`，传入与 `hitButtonClipped()` 完全相同的可见命中矩形：`card_left/top/right/bottom` 是卡片完整 bounds 与网格 viewport 裁剪后的交集。填充与描边取唯一 `color::Accent`：默认 alpha 0.075 / 描边 1.5pt，hover 0.16，active 0.24 / 描边 2pt。它只叠加在最终卡片内容之上，不参与输入、滚动、AX 或布局。
+- `make debug` 以 `--debug` 启动开发构建；`make release` 输出到 `build-release/`，不包含任何 debug 代码或文案。
+
 ## 线程模型
 
 UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作在后台执行，结果放回 `AsyncState` 的互斥队列，由下一帧 `drainAsync()` 取走。

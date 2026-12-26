@@ -15,6 +15,9 @@ struct AppOptions {
     AppearanceMode appearance_mode = AppearanceMode::System;
     std::string data_dir;           // 空为正式应用数据目录；无头模式可指向隔离目录
     bool enable_control_server = true;
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+    bool debug_mode = false;        // 运行时叠加点击区域等调试绘制；Release 不包含该字段
+#endif
 };
 
 class App {

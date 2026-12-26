@@ -90,6 +90,15 @@ target_link_libraries(litebili_ui PUBLIC litebili_imgui litebili_core)
 # App
 # -----------------------------------------------------------------------------
 
+# Debug overlays (hit regions etc.) are opt-in at runtime via --debug and are never
+# compiled into Release / MinSizeRel builds.
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
+    set(LITEBILI_DEBUG_UI_ENABLED OFF)
+else()
+    option(LITEBILI_ENABLE_DEBUG_UI "Compile runtime --debug overlays into non-release builds" ON)
+    set(LITEBILI_DEBUG_UI_ENABLED ${LITEBILI_ENABLE_DEBUG_UI})
+endif()
+
 configure_file(cmake/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
 
 add_executable(litebili MACOSX_BUNDLE
@@ -128,6 +137,14 @@ target_link_libraries(litebili PRIVATE
 foreach(source IN ITEMS src/main.mm src/headless.mm src/texture_cache.mm src/platform_mac.mm)
     set_source_files_properties(${source} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endforeach()
+
+if(LITEBILI_DEBUG_UI_ENABLED)
+    target_sources(litebili PRIVATE src/debug_overlay.cpp)
+    target_compile_definitions(litebili PRIVATE LITEBILI_DEBUG_MODE=1)
+    message(STATUS "LiteBili debug overlays: enabled (runtime --debug)")
+else()
+    message(STATUS "LiteBili debug overlays: excluded from this build")
+endif()
 
 set_target_properties(litebili PROPERTIES
     MACOSX_BUNDLE TRUE

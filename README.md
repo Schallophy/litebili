@@ -42,9 +42,11 @@
 
 ```sh
 brew install freetype cmake ninja
-make build      # RelWithDebInfo，生成 build/litebili.app
+make build      # RelWithDebInfo，生成 build/litebili.app（含可选 debug 模式）
 make run        # 打开 build/litebili.app
+make debug      # 以 --debug 启动，叠加视频卡片点击区域
 make test       # 构建并运行核心测试
+make release    # Release，生成 build-release/litebili.app（不编译任何 debug 内容）
 ```
 
 不使用 `make` 也可以直接调用 CMake：
@@ -109,6 +111,7 @@ src/
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
   main.mm                  原生 AppKit + Metal 窗口、输入与渲染循环
+  debug_overlay.*          仅非 Release 构建编译的 debug 绘制（卡片点击区域）
   headless.h / headless.mm 离屏 Metal 无头渲染、PNG 截图、输入注入与脚本回放
 assets/                    AppIcon.icon / Assets.car / AppIcon.icns、双主题透明 BrandMark、Lucide 图标字体与许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
@@ -180,6 +183,22 @@ printf 'press nav_settings\nwait 80\npress theme_light\nwait 120\nscreenshot /tm
 - `press ID` / `set ID VALUE` 复用 Accessibility 的排队通道，ID 与 `--ax` JSON 中一致（如 `nav_settings`、`theme_light`、`font_family_input`、`font_family_option_0`）。
 - `--data-dir PATH` 可复用或保留状态；不指定时自动创建临时目录并在退出时删除。`--placeholders` 不下载封面；推荐 / 热门文字仍来自真实网络请求。
 - `--actions` 用分号或换行分隔；`--script -` 从 stdin 读取，`#` 开头为注释。完整命令见 `$BIN --headless --help`。
+
+## Debug 模式
+
+非 Release 构建可叠加视频卡片的可点击区域：
+
+```sh
+make debug                                                           # 调试启动
+./build/litebili.app/Contents/MacOS/litebili --debug                 # 等同入口
+LITEBILI_DEBUG=1 ./build/litebili.app/Contents/MacOS/litebili        # 环境变量
+./build/litebili.app/Contents/MacOS/litebili --headless --debug --placeholders --wait 700 --screenshot /tmp/debug.png
+```
+
+- 每张实际参与交互的视频卡片（含标题、作者、统计文字）叠加统一 `Accent` 色半透明填充与 1.5pt 描边；hover 时填充变深、描边 2pt，按下时进一步增强。
+- 矩形与 `hitButtonClipped()` 使用的是同一块可见命中区域：卡片完整矩形与网格视口裁剪后的交集，滚动时被裁掉的部分不会画成可点击。
+- 仅改变绘制，不影响命中、滚动、点击、Accessibility 或无头输入。
+- **编译期隔离**：Release 与 MinSizeRel 构建强制不定义 `LITEBILI_DEBUG_MODE`，也不把 `debug_overlay.cpp` 加入目标；`AppOptions::debug_mode`、`--debug` 解析及调用点都由预处理器移除。`--debug` 在 Release 中与未知参数相同。非 Release 可用 `-DLITEBILI_ENABLE_DEBUG_UI=OFF` 主动剔除 debug 代码。
 
 ## 本地检查开关
 

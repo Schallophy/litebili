@@ -47,6 +47,9 @@ struct HeadlessOptions {
     std::string screenshot;
     std::string ax_path;
     bool help = false;
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+    bool debug_mode = false;
+#endif
 };
 
 void printHeadlessUsage()
@@ -62,6 +65,9 @@ void printHeadlessUsage()
         "  --theme MODE          system / light / dark；默认读取 isolation 目录的偏好\n"
         "  --data-dir PATH       使用指定数据目录；默认创建临时目录，结束后删除\n"
         "  --placeholders        视频封面使用纯色占位，不下载封面\n"
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+        "  --debug               叠加视频卡片可点击区域（仅非 Release 构建可用）\n"
+#endif
         "  --wait MS             开始执行命令前等待的真实毫秒数（泵帧）\n"
         "  --actions TEXT        以 ; 或换行分隔的内联动作\n"
         "  --script PATH         逐行读取动作脚本；PATH 为 - 时读 stdin\n"
@@ -212,6 +218,10 @@ bool parseArguments(int argc, char** argv, HeadlessOptions& options, std::string
             options.help = true;
         } else if (arg == "--headless") {
             continue;
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+        } else if (arg == "--debug") {
+            options.debug_mode = true;
+#endif
         } else if (arg == "--size") {
             const char* value = next("--size");
             if (!value)
@@ -609,6 +619,9 @@ int runHeadless(int argc, char** argv)
         app_options.appearance_mode = mode;
         app_options.data_dir = data_dir;
         app_options.enable_control_server = false;
+#if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
+        app_options.debug_mode = options.debug_mode;
+#endif
         std::unique_ptr<App> app = std::make_unique<App>(*textures, fonts, font_preferences, app_options);
 
         using Clock = std::chrono::steady_clock;
