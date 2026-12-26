@@ -16,9 +16,10 @@
 namespace {
 
 constexpr float kCardTextBlockHeight = 104.0f;
-constexpr float kBatchBarWidth = 160.0f;
-constexpr float kBatchBarHeight = 44.0f;
-constexpr float kBatchBarTop = 88.0f;
+constexpr float kBatchBarWidth = 136.0f;
+constexpr float kBatchButtonSize = 40.0f;
+constexpr float kBatchButtonGap = 8.0f;
+constexpr float kBatchBarTop = 90.0f;
 constexpr float kGridTop = 152.0f;
 constexpr float kGridFooterHeight = 48.0f;
 
@@ -48,7 +49,7 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
     ui::a11y::addStaticText("page_date", date, {x1 - date_w, top + 9.0f, date_w, ui::type::BodySmall.size});
 
     // 第二行：左侧只保留会变化的状态，批次导航条靠右对齐。
-    drawBatchStatus(dl, session, ImVec2(x0, kBatchBarTop + kBatchBarHeight * 0.5f), now);
+    drawBatchStatus(dl, session, ImVec2(x0, kBatchBarTop + kBatchButtonSize * 0.5f), now);
     drawBatchBar(dl, session, ImVec2(x1 - kBatchBarWidth, kBatchBarTop), now);
 
     // 视频网格区域；底部留出批次计数的固定页脚，不与滚动内容重叠。
@@ -72,10 +73,6 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
 void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, double now)
 {
     BatchFeed& feed = session.feed;
-    dl->AddRectFilled(origin, origin + ImVec2(kBatchBarWidth, kBatchBarHeight), ui::color::Surface,
-                      kBatchBarHeight * 0.5f);
-    dl->AddRect(origin, origin + ImVec2(kBatchBarWidth, kBatchBarHeight), ui::color::Line,
-                kBatchBarHeight * 0.5f, 0, ui::stroke::hairline);
 
     const bool busy = feed.isBusy();
     const bool refresh_spinning = feed.pending() == FetchPurpose::AppendNewBatch
@@ -83,39 +80,51 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     const bool next_spinning = feed.pending() == FetchPurpose::AppendNextBatch
         || feed.queuedAction() == QueuedAction::Next;
 
+    const float side_radius = kBatchButtonSize * 0.5f;
+    const ImVec2 prev_center = origin + ImVec2(side_radius, side_radius);
+    const ImVec2 next_center = origin
+        + ImVec2((kBatchButtonSize + kBatchButtonGap) * 2.0f + side_radius, side_radius);
+    for (const ImVec2 center : {prev_center, next_center}) {
+        dl->AddCircleFilled(center, side_radius, ui::color::Surface);
+        dl->AddCircle(center, side_radius - ui::stroke::hairline, ui::color::Line, 0, ui::stroke::hairline);
+    }
+
     ui::ButtonSpec prev;
     prev.leading_icon = ui::Icon::ChevronLeft;
     prev.style = ui::ButtonStyle::GhostLight;
-    prev.width = 48.0f;
-    prev.height = 36.0f;
+    prev.width = kBatchButtonSize;
+    prev.height = kBatchButtonSize;
+    prev.radius = kBatchButtonSize * 0.5f;
     prev.enabled = feed.canGoPrev();
     prev.tooltip.label = "上一批";
     prev.tooltip.shortcut = "⌘ ←";
-    if (ui::button(fonts, "##batch_prev", origin + ImVec2(4.0f, 4.0f), prev, now).pressed)
+    if (ui::button(fonts, "##batch_prev", origin, prev, now).pressed)
         onPrev(session);
 
     ui::ButtonSpec refresh;
     refresh.leading_icon = ui::Icon::Refresh;
     refresh.style = ui::ButtonStyle::Primary;
-    refresh.width = 48.0f;
-    refresh.height = 36.0f;
+    refresh.width = kBatchButtonSize;
+    refresh.height = kBatchButtonSize;
+    refresh.radius = kBatchButtonSize * 0.5f;
     refresh.enabled = !feed.empty() && (!busy || refresh_spinning);
     refresh.busy = refresh_spinning;
     refresh.tooltip.label = "换一批";
     refresh.tooltip.shortcut = "⌘ R";
-    if (ui::button(fonts, "##batch_refresh", origin + ImVec2(56.0f, 4.0f), refresh, now).pressed)
+    if (ui::button(fonts, "##batch_refresh", origin + ImVec2(kBatchButtonSize + kBatchButtonGap, 0.0f), refresh, now).pressed)
         onRefresh(session);
 
     ui::ButtonSpec next;
     next.trailing_icon = ui::Icon::ChevronRight;
     next.style = ui::ButtonStyle::GhostLight;
-    next.width = 48.0f;
-    next.height = 36.0f;
+    next.width = kBatchButtonSize;
+    next.height = kBatchButtonSize;
+    next.radius = kBatchButtonSize * 0.5f;
     next.enabled = !feed.empty() && (!busy || next_spinning);
     next.busy = next_spinning;
     next.tooltip.label = "下一批";
     next.tooltip.shortcut = "⌘ →";
-    if (ui::button(fonts, "##batch_next", origin + ImVec2(108.0f, 4.0f), next, now).pressed)
+    if (ui::button(fonts, "##batch_next", origin + ImVec2((kBatchButtonSize + kBatchButtonGap) * 2.0f, 0.0f), next, now).pressed)
         onNext(session);
 }
 
