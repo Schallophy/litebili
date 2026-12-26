@@ -235,19 +235,11 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
         ensureImage(video.cover_url, 640);
 
     const float card_height = cover_height + kCardTextBlockHeight;
-    const std::string id = "##card_" + std::to_string(queue_index) + "_" + video.bvid;
-    const float card_left = std::max(pos.x, clip_min.x);
-    const float card_top = std::max(pos.y, clip_min.y);
-    const float card_right = std::min(pos.x + card_width, clip_max.x);
-    const float card_bottom = std::min(pos.y + card_height, clip_max.y);
-    if (card_right > card_left && card_bottom > card_top) {
-        const std::string author_label = video.author.empty() ? "未知 UP 主" : video.author;
-        ui::a11y::addLink(id, video.title, author_label,
-                          {card_left, card_top, card_right - card_left, card_bottom - card_top}, true);
-    }
-    const ui::ButtonState state = ui::hitButtonClipped(id.c_str(), pos, ImVec2(card_width, card_height),
-                                                       clip_min, clip_max, true);
-
+    (void)card_height;
+    const std::string bvid_key = std::to_string(queue_index) + "_" + video.bvid;
+    const std::string title_id = "##card_" + bvid_key;
+    const std::string cover_id = "##card_cover_" + bvid_key;
+    const std::string author_id = "##card_author_" + bvid_key;
     const ImVec2 p0 = pos;
     const ImVec2 p1(pos.x + card_width, pos.y + cover_height);
     const float rounding = ui::radius::media;
@@ -286,8 +278,8 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     // UP 主
     const float author_center_y = title_y + title_line_h * 2.0f + 10.0f;
     const std::string author = video.author.empty() ? "未知 UP 主" : video.author;
-    ui::textMid(dl, fonts, ui::type::Meta, pos.x, author_center_y, ui::color::Muted,
-                ui::ellipsize(fonts, ui::type::Meta, author, card_width));
+    const std::string author_text = ui::ellipsize(fonts, ui::type::Meta, author, card_width);
+    ui::textMid(dl, fonts, ui::type::Meta, pos.x, author_center_y, ui::color::Muted, author_text);
 
     // 播放 / 弹幕
     const float stats_center_y = author_center_y + 20.0f;
@@ -300,10 +292,62 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     ui::icon(dl, fonts, ui::Icon::Danmaku, ImVec2(danmaku_x + 5.0f, stats_center_y), 11.0f, ui::color::Subtle);
     ui::textMid(dl, fonts, ui::type::Footnote, danmaku_x + 14.0f, stats_center_y, ui::color::Muted, danmaku);
 
-    if (state.pressed) {
+    // 三个独立命中区域：封面、标题 → 视频页；作者名 → UP 主空间；播放量 / 弹幕 / 空白不参与点击。
+    auto visible_rect = [&](ImVec2 region_pos, ImVec2 region_size) {
+        const float left = std::max(region_pos.x, clip_min.x);
+        const float top = std::max(region_pos.y, clip_min.y);
+        const float right = std::min(region_pos.x + region_size.x, clip_max.x);
+        const float bottom = std::min(region_pos.y + region_size.y, clip_max.y);
+        return ImVec4(left, top, right, bottom);
+    };
+    auto register_link = [&](const std::string& link_id, std::string_view value, ImVec2 region_pos, ImVec2 region_size) {
+        const ImVec4 rect = visible_rect(region_pos, region_size);
+        if (rect.z > rect.x && rect.w > rect.y) {
+            ui::a11y::addLink(link_id, video.title, value, {rect.x, rect.y, rect.z - rect.x, rect.w - rect.y}, true);
+        }
+    };
+
+    const ImVec2 cover_size(card_width, cover_height);
+    const ui::ButtonState cover_state = ui::hitButtonClipped(cover_id.c_str(), p0, cover_size, clip_min, clip_max, true);
+    register_link(cover_id, "视频封面", p0, cover_size);
+
+    float title_hit_width = 0.0f;
+    for (const std::string& line : title_lines)
+        title_hit_width = std::max(title_hit_width, ui::measureWidth(fonts, title_style, line));
+    const float title_hit_y = title_y + title_line_h * 0.5f - title_style.size * 0.5f;
+    const float title_hit_height = title_lines.empty() ? 0.0f
+        : (static_cast<float>(title_lines.size() - 1) * title_line_h + title_style.size);
+    const ImVec2 title_pos(pos.x, title_hit_y);
+    const ImVec2 title_size(title_hit_width, title_hit_height);
+    const ui::ButtonState title_state = title_hit_width > 0.0f && title_hit_height > 0.0f
+        ? ui::hitButtonClipped(title_id.c_str(), title_pos, title_size, clip_min, clip_max, true) : ui::ButtonState{};
+    if (title_hit_width > 0.0f && title_hit_height > 0.0f) {
+        const std::string author_label = video.author.empty() ? "未知 UP 主" : video.author;
+        register_link(title_id, author_label, title_pos, title_size);
+    }
+
+    const std::string author_url = authorSpaceUrl(video);
+    const float author_width = ui::measureWidth(fonts, ui::type::Meta, author_text);
+    const ImVec2 author_pos(pos.x, author_center_y - ui::type::Meta.size * 0.5f);
+    const ImVec2 author_size(author_width, ui::type::Meta.size);
+    ui::ButtonState author_state;
+    if (!author_url.empty() && author_width > 0.0f) {
+        author_state = ui::hitButtonClipped(author_id.c_str(), author_pos, author_size, clip_min, clip_max, true);
+        register_link(author_id, "UP 主", author_pos, author_size);
+    }
+
+    const bool open_video = cover_state.pressed || title_state.pressed;
+    if (open_video) {
         if (platform::openUrl(watchUrl(video))) {
             const std::string short_title = ui::ellipsize(fonts, ui::type::BodySmall, video.title, 260.0f);
             showToast("已在浏览器打开：" + short_title, ui::color::Accent);
+        } else {
+            showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::DangerOnDark);
+        }
+    } else if (author_state.pressed) {
+        if (platform::openUrl(author_url)) {
+            const std::string short_author = ui::ellipsize(fonts, ui::type::BodySmall, author, 260.0f);
+            showToast("已在浏览器打开：" + short_author + " 的空间", ui::color::Accent);
         } else {
             showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::DangerOnDark);
         }
@@ -311,9 +355,18 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
 
 #if defined(LITEBILI_DEBUG_MODE) && LITEBILI_DEBUG_MODE
     if (options.debug_mode) {
-        // 实际可点击区域就是 hitButtonClipped 与可见网格裁剪后的交集。
-        ui::debug::drawHitRegion(dl, ImVec2(card_left, card_top), ImVec2(card_right, card_bottom),
-                                 state.hovered, state.active);
+        auto draw_region = [&](ImVec2 region_pos, ImVec2 region_size, const ui::ButtonState& region_state) {
+            const ImVec4 rect = visible_rect(region_pos, region_size);
+            if (rect.z > rect.x && rect.w > rect.y) {
+                ui::debug::drawHitRegion(dl, ImVec2(rect.x, rect.y), ImVec2(rect.z, rect.w),
+                                         region_state.hovered, region_state.active);
+            }
+        };
+        draw_region(p0, cover_size, cover_state);
+        if (title_hit_width > 0.0f && title_hit_height > 0.0f)
+            draw_region(title_pos, title_size, title_state);
+        if (!author_url.empty() && author_width > 0.0f)
+            draw_region(author_pos, author_size, author_state);
     }
 #endif
 }

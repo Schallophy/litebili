@@ -438,11 +438,15 @@ void testFeedParsing()
     CHECK(page.items[0].title == "A & B");
     CHECK(page.items[0].cover_url == "https://i0.hdslb.com/bfs/archive/a.jpg@480w_270h_1c.jpg");
     CHECK(page.items[0].author == "UP主");
+    CHECK(page.items[0].author_mid == 7);
+    CHECK(authorSpaceUrl(page.items[0]) == "https://space.bilibili.com/7");
     CHECK(page.items[0].views == 12345);
     CHECK(page.items[0].danmaku == 67);
     CHECK(page.items[0].reason == "百万播放");
     CHECK(page.items[1].cover_url == "https://i1.hdslb.com/bfs/archive/b.png@480w_270h_1c.jpg");
     CHECK(page.items[1].author_face.empty());
+    CHECK(page.items[1].author_mid == 0);
+    CHECK(authorSpaceUrl(page.items[1]).empty());
 
     FeedPage popular = parseFeedResponse(FeedKind::Popular, kPopularJson, 8);
     CHECK(popular.error.empty());

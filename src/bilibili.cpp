@@ -418,6 +418,7 @@ FeedPage parseFeedResponse(FeedKind kind, const std::string& body, size_t limit)
         if (item.contains("owner") && item["owner"].is_object()) {
             const json& owner = item["owner"];
             video.author = decodeHtmlEntities(trim(stringAt(owner, "name")));
+            video.author_mid = uintAt(owner, "mid", 0);
             video.author_face = httpsUrl(stringAt(owner, "face"));
         }
         if (item.contains("stat") && item["stat"].is_object()) {
