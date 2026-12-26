@@ -161,8 +161,7 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, const FeedSession& session, ImVec2
         status = "下一轮预载未完成";
         dot_color = ui::color::Amber;
     } else {
-        status = "下一轮按需加载";
-        dot_color = ui::color::Subtle;
+        return;
     }
 
     const float center_y = origin.y;
