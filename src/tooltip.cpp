@@ -114,15 +114,10 @@ void drawTooltip(const ui::Fonts& fonts, ImDrawList* dl, const Candidate& candid
     const ImVec2 p0(at.x, at.y);
     const ImVec2 p1(at.x + box_width, at.y + box_height);
 
-    // 柔和投影：多层低透明度圆角矩形向下错开，不拦截任何输入。
-    for (int layer = 5; layer >= 1; --layer) {
-        const float expand = static_cast<float>(layer) * 1.6f;
-        dl->AddRectFilled(ImVec2(p0.x - expand, p0.y - expand + 2.5f),
-                          ImVec2(p1.x + expand, p1.y + expand + 2.5f),
-                          IM_COL32(0, 0, 0, 8), kRadius + expand);
-    }
+    // 柔和投影由 ui_kit 的 elevation token 统一生成，不拦截任何输入。
+    ui::drawElevation(dl, p0, p1, kRadius, ui::Elevation::Tooltip);
     dl->AddRectFilled(p0, p1, ui::withAlpha(ui::color::ModalPanel, 0.985f), kRadius);
-    dl->AddRect(p0, p1, IM_COL32(255, 255, 255, 30), kRadius, 0, 1.0f);
+    dl->AddRect(p0, p1, ui::color::OverlayGlassBorder, kRadius, 0, ui::stroke::hairline);
 
     const float content_left = p0.x + kPaddingX;
     const float content_right = content_left + content_width;
@@ -148,11 +143,11 @@ void drawTooltip(const ui::Fonts& fonts, ImDrawList* dl, const Candidate& candid
             for (const KeyCap& key : keys) {
                 const ImVec2 k0(key_x, first_center_y - kKeyHeight * 0.5f);
                 const ImVec2 k1(key_x + key.width, first_center_y + kKeyHeight * 0.5f);
-                dl->AddRectFilled(k0, k1, IM_COL32(255, 255, 255, 18), kKeyRadius);
-                dl->AddRect(k0, k1, IM_COL32(255, 255, 255, 38), kKeyRadius, 0, 1.0f);
+                dl->AddRectFilled(k0, k1, ui::color::OverlayKeycap, kKeyRadius);
+                dl->AddRect(k0, k1, ui::color::OverlayKeycapBorder, kKeyRadius, 0, ui::stroke::hairline);
                 ui::textCenter(dl, fonts, ui::type::Micro,
                                ImVec2((k0.x + k1.x) * 0.5f, first_center_y),
-                               IM_COL32(244, 244, 246, 255), key.text);
+                               ui::color::OverlayStrongText, key.text);
                 key_x += key.width + kKeyGap;
             }
         }

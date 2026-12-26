@@ -435,6 +435,45 @@ void configureImGuiStyle()
     style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.55f, 0.6f, 0.68f, 0.5f);
 }
 
+void drawElevation(ImDrawList* draw_list, ImVec2 p0, ImVec2 p1, float rounding, Elevation level, float opacity)
+{
+    if (!draw_list || opacity <= 0.0f)
+        return;
+    const auto layer = [&](int index, int count, float spread, float offset_y, float alpha, float radius_extra) {
+        const float t = static_cast<float>(index) / static_cast<float>(count);
+        const float expand = spread * t;
+        draw_list->AddRectFilled(ImVec2(p0.x - expand, p0.y - expand + offset_y),
+                                 ImVec2(p1.x + expand, p1.y + expand + offset_y),
+                                 IM_COL32(0, 0, 0, static_cast<int>(std::clamp(alpha * opacity, 0.0f, 255.0f))),
+                                 rounding + radius_extra * t);
+    };
+    switch (level) {
+    case Elevation::Tooltip:
+        for (int i = 5; i >= 1; --i)
+            layer(i, 5, 8.0f, 2.5f, 8.0f, 8.0f);
+        break;
+    case Elevation::Popup: {
+        const float alpha = currentTheme() == Theme::Dark ? 9.0f : 6.0f;
+        for (int i = 6; i >= 1; --i) {
+            const float t = static_cast<float>(i) / 6.0f;
+            layer(i, 6, 7.5f, 3.0f + 2.7f * t, alpha, 7.5f);
+        }
+        break;
+    }
+    case Elevation::Modal:
+        for (int i = 6; i >= 1; --i) {
+            // 模态框阴影更贴近窗口，内层略深；由外向内绘制并叠加。
+            const float alpha = 10.0f + static_cast<float>(6 - i) * 4.0f;
+            layer(i, 6, 13.2f, 8.0f, alpha, 13.2f);
+        }
+        break;
+    case Elevation::Toast:
+        for (int i = 3; i >= 1; --i)
+            layer(i, 3, 6.0f, 5.0f, 8.0f, 6.0f);
+        break;
+    }
+}
+
 namespace detail {
 
 struct InkBounds {

@@ -7,14 +7,14 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
   └─ App / AppImpl
        ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp / app_fonts.cpp
        ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp / app_ui_fonts.cpp
-       ├─ ui_kit：字体加载、语义光学字号、颜色、图标、文字度量、Button 与 Tooltip 组件
+       ├─ ui_kit：设计语言 token + 字体 / 文字 / 图标 / Button / Navigation / Segmented / TextField / Popup / Badge / Toast
        ├─ ImageLoader → httpGet → ImageIO 解码 → TextureCache（Metal）
        └─ litebili_core：BatchFeed / Bilibili 协议 / HTTP / 会话存储 / 字体枚举与偏好
 ```
 
 - **litebili_core** 不依赖 ImGui 和窗口系统，可以单独运行测试。
 - **AppImpl** 持有全部界面状态；每帧在 `ImGui::NewFrame()` 之后调用 `update()`，按“消费异步结果 → 更新登录轮询 → 处理快捷键 → 绘制”的顺序执行。
-- **ui_kit** 只处理视觉与交互原子能力。页面层负责排版，控件的内部布局由组件负责。
+- **ui_kit** 是完整设计系统：颜色、字体与语义光学字号、间距、圆角、描边、投影和可复用控件都在这里。页面层只负责内容、数据、响应式布局与组件组合；具体 token、组件 API 和新项目复用方式见 [`design-system.md`](design-system.md)。
 
 ## 运行中控制
 
@@ -110,7 +110,7 @@ tickLogin()  （每 ~2s，单飞）
 - **墨迹光学居中**：只统一基线还不够——同样 em 下，不同字体的实际字形高度和上下伸部差别很大（例如宋体、冬青黑体与苹方的汉字字面高度不同），若按布局框居中，会看到文字“墨迹”随字体上下移动。`detail::inkBounds()` 按实际渲染路径遍历 UTF-8 文本与 advance，读取 `ImFontBaked` 中已加载（含合并兜底）的可见字形位图外框并求并集；`detail::textMid()` 与公开的 `ui::textCenter()` 用这个外框的实际中心定位，使同一字符串在不同字体下墨迹中心固定，只改变外框的宽高。Lucide 图标仍走 `detail::textCenter()` 的布局框居中，不参与文字光学对齐；页面标题改走 `ui::textMid()`。归因边界：字宽、字面高度、衬线伸出是字体本身的设计，不会被抹平；左对齐文本以传入的 `x` 为原点，字形 bearing 与后续 advance 仍随字体变化。
 - **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
 - **字体选择与输入**：
-  - 设置页字体行左侧只显示“字体”标题；当前家族名（`Fonts::family_label`，纯家族名如 `PingFang SC`）显示在右侧 `InputText` 中，不再在左侧重复显示。未聚焦时输入框回显当前家族；点击聚焦后全选文本，未修改时列出全部候选，开始输入后按大小写不敏感的包含关系过滤。
+  - 设置页字体行左侧只显示“字体”标题；当前家族名（`Fonts::family_label`，纯家族名如 `PingFang SC`）显示在右侧 `ui::textField`（内部仍是 ImGui InputText）中，不再在左侧重复显示。未聚焦时输入框回显当前家族；点击聚焦后全选文本，未修改时列出全部候选，开始输入后按大小写不敏感的包含关系过滤。
   - 候选来自 CoreText 的 `platform::installedFontFamilies()`（排序并过滤隐藏字体）；浮层最多显示 6 行，鼠标滚轮 / 触控板按行滚动并显示细滚动条，`↑` / `↓` 移动高亮并自动滚入视野、`Enter` 应用、`Esc` 取消、鼠标点击直接应用。应用后清除输入框焦点并回显新家族；浮动列表覆盖在设置面板之上，不推动布局。
   - 候选浮层与输入框等宽、右边缘对齐，形成同一个控件；使用独立的 `PopupSurface` / `PopupBorder` 抬升表面、柔和多层阴影与 13pt 圆角。悬停和键盘高亮只用中性 `PopupHighlight` 提亮整行并切到 `Ink` 文字，不再把整行染成天青色；当前已应用的字体在行尾显示天青 Lucide 对勾。滚动条为 3pt 中性细条，正文右侧为滚动条和勾选标记预留空间，不遮挡长字体名。
   - 选中后 `AppImpl::applyFontFamilyName()` 用 `platform::fontFilePathForFamily()` 找到字体文件，经 `font_catalog` 的 FreeType 枚举验证并解析常规 / 粗体 face；只有常规字重时使用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。随后必须通过 `fontFaceSupportsChineseUI(path, regular_face)`：检查 Unicode charmap 里是否同时包含「中文字体设置首页热门账号登录」等常用简体字形。纯拉丁字体即使能正常枚举也直接拒绝并提示改选，不写偏好、不触发热重载；否则英文 / 数字来自主字体、中文来自回退字体，宽字面的纯西文字体再叠加合成粗体，会让中英文墨迹大小与笔画粗细明显不一致。
@@ -119,7 +119,8 @@ tickLogin()  （每 ~2s，单飞）
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
 - **配色与主题**：`ui::color` 是唯一调色板，token 随主题动态更新；`theme.cpp` 保存浅色 / 深色两套色值，页面和控件只引用 token。所有深色表面都是中性石墨灰，不混入蓝绿色相；天青（`#0EA5E9`）用于导航与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。浅色主题为浅石墨侧栏 + 雾白画布 + 白卡片 + 深墨字；深色主题为深石墨侧栏 + 石墨画布 / 抬升面板 + 浅色文字，主要按钮在深色下改用天青强调。侧栏使用独立的 `Sidebar*` token 随主题变化，登录弹窗等固定深色面板继续使用 `Rail*` / `Modal*`。浮层菜单使用独立的 `PopupSurface` / `PopupBorder` / `PopupHighlight` / `PopupScrollbar`，深色下为中性抬升石墨灰、浅色下为白色浮层；错误状态使用独立语义红；按钮 hover / pressed / disabled、骨架屏、占位、遮罩、Toast、Tooltip 都由主题 token 驱动。登录弹窗左半边使用固定的 `Paper*` 浅色 token，深色模式下二维码仍保持白底黑码可扫。
 - **外观模式**：`AppearanceMode { System, Light, Dark }` 保存在 `~/Library/Application Support/litebili/appearance.json`（`appearance_prefs.*`，目录 `0700`、文件 `0600`）。启动时在创建窗口前读取并调用 `platform::applyApplicationAppearance()`：Light / Dark 设置 `NSApp.appearance` 为 Aqua / DarkAqua，System 置空跟随 `effectiveAppearance`。`AppImpl::setAppearanceMode()` 立即切换并保存；System 模式下 `update()` 每帧检查系统实际外观，macOS 自动切换深浅色时界面同步刷新。设置页首行提供「跟随系统 / 浅色 / 深色」分段选择。
-- **UI 组件**：`ui::textMid()` 以墨迹外框的垂直中心定位，`ui::textCenter()` 以墨迹外框的水平和垂直中心定位；`ui::measure()` 仍返回 advance 布局框，供宽度测量、省略与换行使用。`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
+- **UI 组件**：`ui::textMid()` 以墨迹外框的垂直中心定位，`ui::textCenter()` 以墨迹外框的水平和垂直中心定位；`ui::measure()` 仍返回 advance 布局框，供宽度测量、省略与换行使用。`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示；`ui::navItem()` 接管侧栏选中底、图标文字与激活点；`ui::segmentedControl()` 接管轨道、选中底板、hover 与宽度测量；`ui::textField()` 接管 ImGui 输入框的全部样式栈与 AX 登记；`ui::popupList()` 接管候选浮层的表面、阴影、高亮、当前勾选、键盘 / 滚轮与滚动条；`ui::badge()` 接管封面角标；`ui::toast()` 接管右下提示；`ui::drawElevation()` 统一四类浮层投影。页面只传规格、内容和业务回调，不再直接写调色板或重复控件状态。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
+- **设计 token**：`ui::space`、`ui::radius`、`ui::stroke` 提供间距 / 圆角 / 描边尺度；`ui::Elevation` 提供 Tooltip / Popup / Modal / Toast 四档投影；`ui::color` 除动态 `Palette` 外还包含固定深色弹层的 `Overlay*`、封面角标的 `Media*`、浅色纸面的 `Paper*` 及 `ShadeSoft` 等命名常量。重构后 `app_ui_*.cpp`、`tooltip.cpp`、`app_impl.h` 内不再出现原始 `IM_COL32` 调色；原生颜色通道转换（`main.mm`）和离屏像素读回（`headless.mm`）除外。页面保留的少量直接绘制仅是卡片位置、骨架形状、二维码插画等一次性构图，并只引用 token。
 - **系统 UI tree / Accessibility**：自绘 ImGui 控件对 AppKit 默认不可见，VoiceOver / CUA 只能看到空窗口。`accessibility.h/.cpp` 提供 `ui::a11y` 每帧快照：`Group` / `Button` / `TextField` / `StaticText` / `Link` 节点包含稳定 ID、parent、label、value、help、视口点坐标与 enabled / selected / focused / editable。`AppImpl::update()` 在绘制前 `beginFrame()`，侧栏、首页批次栏与视频卡片、设置页、扫码登录弹窗在绘制时登记语义节点（`ui::button` 自动登记，原始 `hitButton` 调用点显式登记，字体输入框登记为可编辑 `AXTextField`），绘制结束 `endFrame()` 过滤出当前页面或模态分组。
   - `main.mm` 的 `LiteBiliAXPressableElement : LiteBiliAXElement` 把按钮 / 链接映射为 `NSAccessibilityButtonRole` / `NSAccessibilityLinkRole`，仅这类节点支持 `AXPress`；分组、静态文本和输入框不宣称 press；`AXTextField` 的 `AXValue` 回显输入内容。`LiteBiliView` 自身是 `AXGroup` 根，`publishAccessibility()` 每帧复用按 ID 缓存的元素、更新屏幕 `AXFrame`（把左上原点的 ImGui 点坐标换算为主屏左下的 AppKit 屏幕坐标）并重建 parent / children。
   - 原生动作不直接改状态：`AXPress` 只把规范 ID 排队，下一帧对应 `hitButton()` / `ui::button()` 像鼠标点击一样消费 `state.pressed`；`AXSetValue` 把字符串排队，字体输入框绘制时消费并进入编辑会话，随后候选选项同样可通过 `AXPress` 应用。`endFrame()` 清空未消费动作，避免状态变化后误触；模态弹窗打开时仅发布模态分组子树。

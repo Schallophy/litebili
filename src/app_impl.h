@@ -47,16 +47,6 @@ inline uint32_t hashText(std::string_view text)
     return hash;
 }
 
-inline ImU32 mixColor(ImU32 a, ImU32 b, float t)
-{
-    auto channel = [&](int shift) {
-        const float from = static_cast<float>((a >> shift) & 0xFF);
-        const float to = static_cast<float>((b >> shift) & 0xFF);
-        return static_cast<int>(from + (to - from) * t);
-    };
-    return IM_COL32(channel(IM_COL32_R_SHIFT), channel(IM_COL32_G_SHIFT), channel(IM_COL32_B_SHIFT), 255);
-}
-
 inline std::string firstUtf8Character(const std::string& text)
 {
     if (text.empty())
@@ -134,29 +124,6 @@ struct FeedSession {
     int no_new_retries_left = 0;
     bool pending_refresh_first = false;
     float scroll_offset = 0.0f; // 首页网格纵向滚动偏移（仅内容高于视口时生效）
-};
-
-struct PalettePair {
-    ImU32 base;
-    ImU32 blob;
-    ImU32 accent;
-};
-
-inline constexpr PalettePair kCoverPalettes[] = {
-    {IM_COL32(207, 228, 247, 255), IM_COL32(239, 247, 255, 255), IM_COL32(3, 105, 161, 255)},
-    {IM_COL32(252, 216, 227, 255), IM_COL32(255, 242, 247, 255), IM_COL32(190, 24, 93, 255)},
-    {IM_COL32(253, 235, 198, 255), IM_COL32(255, 250, 235, 255), IM_COL32(180, 83, 9, 255)},
-    {IM_COL32(204, 244, 228, 255), IM_COL32(240, 253, 248, 255), IM_COL32(4, 120, 87, 255)},
-    {IM_COL32(224, 222, 254, 255), IM_COL32(245, 243, 255, 255), IM_COL32(109, 40, 217, 255)},
-    {IM_COL32(210, 225, 244, 255), IM_COL32(240, 247, 255, 255), IM_COL32(30, 64, 175, 255)},
-};
-
-inline constexpr ImU32 kAuthorDots[] = {
-    IM_COL32(14, 165, 233, 255),
-    IM_COL32(244, 114, 182, 255),
-    IM_COL32(245, 158, 11, 255),
-    IM_COL32(16, 185, 129, 255),
-    IM_COL32(139, 92, 246, 255),
 };
 
 struct AppImpl {
@@ -308,9 +275,7 @@ struct AppImpl {
     char font_name_input[128] = {};
     std::string font_name_seed;
     bool font_editor_open = false;
-    int font_suggestion_highlight = 0;
-    int font_dropdown_first = 0;
-    float font_dropdown_wheel = 0.0f;
+    ui::PopupListState font_popup_state;
 
     // Toast
     std::string toast_message;

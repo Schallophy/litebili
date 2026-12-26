@@ -85,26 +85,21 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
                      | ImGuiWindowFlags_NoBackground);
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
-    // 阴影
-    for (int i = 6; i >= 1; --i) {
-        const float expand = static_cast<float>(i) * 2.2f;
-        dl->AddRectFilled(ImVec2(card_min.x - expand, card_min.y - expand + 8.0f),
-                          ImVec2(card_max.x + expand, card_max.y + expand + 8.0f),
-                          IM_COL32(0, 0, 0, 10 + (6 - i) * 4), 24.0f + expand);
-    }
+    // 阴影与浮层圆角由 ui_kit 的 elevation token 统一生成。
+    ui::drawElevation(dl, card_min, card_max, ui::radius::modal, ui::Elevation::Modal);
 
     // 卡片底色：左浅右深
-    dl->AddRectFilled(card_min, card_max, ui::color::ModalPanel, 24.0f);
-    dl->AddRectFilled(card_min, ImVec2(card_min.x + left_w, card_max.y), ui::color::PaperAlt, 24.0f,
+    dl->AddRectFilled(card_min, card_max, ui::color::ModalPanel, ui::radius::modal);
+    dl->AddRectFilled(card_min, ImVec2(card_min.x + left_w, card_max.y), ui::color::PaperAlt, ui::radius::modal,
                       ImDrawFlags_RoundCornersLeft);
     dl->AddLine(ImVec2(card_min.x + left_w, card_min.y), ImVec2(card_min.x + left_w, card_max.y),
-                ui::withAlpha(IM_COL32(255, 255, 255, 255), 0.06f), 1.0f);
+                ui::withAlpha(ui::color::ImageTint, 0.06f), ui::stroke::hairline);
 
     // 左侧二维码白卡
     const float qr_card_size = 258.0f;
     const ImVec2 q0(card_min.x + (left_w - qr_card_size) * 0.5f, card_min.y + 46.0f);
     const ImVec2 q1(q0.x + qr_card_size, q0.y + qr_card_size);
-    dl->AddRectFilled(ImVec2(q0.x + 1.0f, q0.y + 5.0f), ImVec2(q1.x + 1.0f, q1.y + 5.0f), IM_COL32(0, 0, 0, 22), 21.0f);
+    dl->AddRectFilled(ImVec2(q0.x + 1.0f, q0.y + 5.0f), ImVec2(q1.x + 1.0f, q1.y + 5.0f), ui::color::ShadeSoft, 21.0f);
     dl->AddRectFilled(q0, q1, ui::color::Paper, 21.0f);
     dl->AddRect(q0, q1, ui::color::PaperLine, 21.0f, 0, 1.0f);
     const float qr_inner = 228.0f;
@@ -214,12 +209,12 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     const float steps_y = card_min.y + 164.0f;
     // 步骤连线
     dl->AddLine(ImVec2(right_x + 12.0f, steps_y + 28.0f), ImVec2(right_x + 12.0f, steps_y + 2 * 48.0f + 14.0f),
-                IM_COL32(255, 255, 255, 20), 1.0f);
+                ui::color::OverlayStepLink, ui::stroke::hairline);
     for (int i = 0; i < 3; ++i) {
         const float y = steps_y + static_cast<float>(i) * 48.0f;
         const ImVec2 circle_center(right_x + 12.0f, y + 13.0f);
         dl->AddCircleFilled(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.22f) : ui::color::ModalPanelAlt, 28);
-        dl->AddCircle(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.7f) : IM_COL32(255, 255, 255, 26), 28, 1.0f);
+        dl->AddCircle(circle_center, 12.0f, i == 0 ? ui::withAlpha(ui::color::Cyan, 0.7f) : ui::color::OverlayStepIdleBorder, 28, ui::stroke::hairline);
         ui::textCenter(dl, fonts, ui::type::BadgeStrong, circle_center, i == 0 ? ui::color::Cyan : ui::color::ModalMuted,
                        std::to_string(i + 1));
         ui::textMid(dl, fonts, ui::type::Body, right_x + 36.0f, circle_center.y, ui::color::RailText, steps[i]);
@@ -227,7 +222,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
 
     // 分隔线与登录说明
     dl->AddLine(ImVec2(right_x, card_min.y + 326.0f), ImVec2(card_min.x + card_w - 42.0f, card_min.y + 326.0f),
-                IM_COL32(255, 255, 255, 22), 1.0f);
+                ui::color::OverlayGlassStroke, ui::stroke::hairline);
     ui::textMid(dl, fonts, ui::type::BodySmall, right_x, card_min.y + 357.0f, ui::color::RailMuted,
                 "登录后，推荐会更贴近你的兴趣。");
     ui::textMid(dl, fonts, ui::type::Caption, right_x, card_min.y + 381.0f, ui::color::ModalMuted,

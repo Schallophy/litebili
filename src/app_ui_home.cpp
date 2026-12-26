@@ -68,7 +68,7 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
     const float bar_w = 312.0f;
     const float bar_h = 44.0f;
     dl->AddRectFilled(origin, origin + ImVec2(bar_w, bar_h), ui::color::Surface, bar_h * 0.5f);
-    dl->AddRect(origin, origin + ImVec2(bar_w, bar_h), ui::color::Line, bar_h * 0.5f, 0, 1.0f);
+    dl->AddRect(origin, origin + ImVec2(bar_w, bar_h), ui::color::Line, bar_h * 0.5f, 0, ui::stroke::hairline);
 
     const bool busy = feed.isBusy();
     const bool refresh_spinning = feed.pending() == FetchPurpose::AppendNewBatch
@@ -127,7 +127,7 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
         ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, batch);
         ui::a11y::addStaticText("batch_counter", batch, {cursor - w, center_y - 11.0f, w, 22.0f});
         cursor -= w + 16.0f;
-        dl->AddLine(ImVec2(cursor, center_y - 7.0f), ImVec2(cursor, center_y + 7.0f), ui::color::LineStrong, 1.0f);
+        dl->AddLine(ImVec2(cursor, center_y - 7.0f), ImVec2(cursor, center_y + 7.0f), ui::color::LineStrong, ui::stroke::hairline);
         cursor -= 16.0f;
     }
 
@@ -247,10 +247,10 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
 
     const ImVec2 p0 = pos;
     const ImVec2 p1(pos.x + card_width, pos.y + cover_height);
-    const float rounding = 13.0f;
+    const float rounding = ui::radius::media;
     const ImTextureID texture = options.show_placeholders ? ImTextureID_Invalid : textures.get(video.cover_url);
     if (texture != ImTextureID_Invalid) {
-        dl->AddImageRounded(texture, p0, p1, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, rounding);
+        dl->AddImageRounded(texture, p0, p1, ImVec2(0, 0), ImVec2(1, 1), ui::color::ImageTint, rounding);
     } else {
         drawCoverPlaceholder(dl, p0, p1, rounding);
     }
@@ -258,19 +258,16 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     // 推荐理由角标
     if (!video.reason.empty()) {
         const std::string reason = ui::ellipsize(fonts, ui::type::Badge, video.reason, 92.0f);
-        const float reason_w = ui::measureWidth(fonts, ui::type::Badge, reason) + 14.0f;
-        const ImVec2 r0(p0.x + 8.0f, p0.y + 8.0f);
-        dl->AddRectFilled(r0, ImVec2(r0.x + reason_w, r0.y + 22.0f), IM_COL32(17, 17, 19, 190), 7.0f);
-        ui::textMid(dl, fonts, ui::type::Badge, r0.x + 7.0f, r0.y + 11.0f, ui::color::RailText, reason);
+        ui::badge(dl, fonts, ui::BadgeKind::MediaLabel,
+                  ImVec2(p0.x + ui::space::md, p0.y + ui::space::md), reason);
     }
 
     // 时长角标
     if (video.duration_seconds > 0) {
         const std::string duration = formatDuration(video.duration_seconds);
-        const float duration_w = ui::measureWidth(fonts, ui::type::BadgeStrong, duration) + 14.0f;
-        const ImVec2 d0(p1.x - 8.0f - duration_w, p1.y - 29.0f);
-        dl->AddRectFilled(d0, ImVec2(d0.x + duration_w, d0.y + 21.0f), IM_COL32(17, 17, 19, 204), 7.0f);
-        ui::textMid(dl, fonts, ui::type::BadgeStrong, d0.x + 7.0f, d0.y + 10.5f, ui::color::RailText, duration);
+        const ImVec2 size = ui::badgeSize(fonts, ui::BadgeKind::MediaDuration, duration);
+        const ImVec2 d0(p1.x - ui::space::md - size.x, p1.y - ui::space::md - size.y);
+        ui::badge(dl, fonts, ui::BadgeKind::MediaDuration, d0, duration);
     }
 
     // 标题：固定两行高度，换批时网格不跳动。
@@ -286,7 +283,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     // UP 主
     const float author_center_y = title_y + title_line_h * 2.0f + 10.0f;
     const std::string author = video.author.empty() ? "未知 UP 主" : video.author;
-    const ImU32 dot = kAuthorDots[hashText(author) % (sizeof(kAuthorDots) / sizeof(kAuthorDots[0]))];
+    const ImU32 dot = ui::authorAccent(hashText(author));
     dl->AddCircleFilled(ImVec2(pos.x + 4.0f, author_center_y), 3.0f, dot);
     ui::textMid(dl, fonts, ui::type::Meta, pos.x + 14.0f, author_center_y, ui::color::Muted,
                 ui::ellipsize(fonts, ui::type::Meta, author, card_width - 14.0f));
@@ -323,8 +320,8 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
     const float card_h = cover_h + kCardTextBlockHeight;
 
     const float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(now) * 3.0f);
-    const ImU32 cover = mixColor(ui::color::SkeletonCoverA, ui::color::SkeletonCoverB, pulse);
-    const ImU32 bar = mixColor(ui::color::SkeletonBarA, ui::color::SkeletonBarB, pulse);
+    const ImU32 cover = ui::mixColor(ui::color::SkeletonCoverA, ui::color::SkeletonCoverB, pulse);
+    const ImU32 bar = ui::mixColor(ui::color::SkeletonBarA, ui::color::SkeletonBarB, pulse);
     const ImU32 bar_soft = ui::withAlpha(bar, 0.72f);
 
     for (size_t slot = 0; slot < kBatchSize; ++slot) {
@@ -332,7 +329,7 @@ void AppImpl::drawSkeletonGrid(ImDrawList* dl, float x0, float top, float width,
         const size_t row = slot / 4;
         const ImVec2 pos(x0 + static_cast<float>(column) * (card_w + column_gap),
                          top + static_cast<float>(row) * (card_h + row_gap));
-        dl->AddRectFilled(pos, ImVec2(pos.x + card_w, pos.y + cover_h), cover, 13.0f);
+        dl->AddRectFilled(pos, ImVec2(pos.x + card_w, pos.y + cover_h), cover, ui::radius::media);
         dl->AddRectFilled(ImVec2(pos.x + card_w * 0.66f, pos.y + cover_h * 0.30f),
                           ImVec2(pos.x + card_w * 0.82f, pos.y + cover_h * 0.46f), ui::color::SkeletonHighlight, 12.0f);
         const float y = pos.y + cover_h + 12.0f;
@@ -349,8 +346,8 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
     const float panel_h = 280.0f;
     const float px = x0 + (width - panel_w) * 0.5f;
     const float py = top + std::max(0.0f, (height - panel_h) * 0.5f - 12.0f);
-    dl->AddRectFilled(ImVec2(px, py), ImVec2(px + panel_w, py + panel_h), ui::color::Surface, 22.0f);
-    dl->AddRect(ImVec2(px, py), ImVec2(px + panel_w, py + panel_h), ui::color::Line, 22.0f, 0, 1.0f);
+    dl->AddRectFilled(ImVec2(px, py), ImVec2(px + panel_w, py + panel_h), ui::color::Surface, ui::radius::panel);
+    dl->AddRect(ImVec2(px, py), ImVec2(px + panel_w, py + panel_h), ui::color::Line, ui::radius::panel, 0, ui::stroke::hairline);
 
     const float cx = px + panel_w * 0.5f;
     dl->AddCircleFilled(ImVec2(cx, py + 56.0f), 27.0f, ui::color::DangerSoft);

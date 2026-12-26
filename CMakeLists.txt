@@ -73,6 +73,20 @@ set_source_files_properties(${IMGUI_DIR}/backends/imgui_impl_osx.mm PROPERTIES C
 target_link_libraries(litebili_imgui PUBLIC Freetype::Freetype "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore" "-framework GameController")
 
 # -----------------------------------------------------------------------------
+# litebili_ui: reusable design system (tokens + components), no app controller.
+# -----------------------------------------------------------------------------
+
+add_library(litebili_ui STATIC
+    src/ui_kit.cpp
+    src/ui_kit_components.cpp
+    src/theme.cpp
+    src/tooltip.cpp
+)
+target_include_directories(litebili_ui PUBLIC src)
+target_compile_options(litebili_ui PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(litebili_ui PUBLIC litebili_imgui litebili_core)
+
+# -----------------------------------------------------------------------------
 # App
 # -----------------------------------------------------------------------------
 
@@ -90,9 +104,6 @@ add_executable(litebili MACOSX_BUNDLE
     src/app_ui_login.cpp
     src/app_ui_fonts.cpp
     src/app_ui_settings.cpp
-    src/ui_kit.cpp
-    src/theme.cpp
-    src/tooltip.cpp
     src/texture_cache.mm
     src/platform_mac.mm
     ${QRCODEGEN_DIR}/qrcodegen.cpp
@@ -104,6 +115,7 @@ target_include_directories(litebili PRIVATE
 )
 target_compile_options(litebili PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(litebili PRIVATE
+    litebili_ui
     litebili_core
     litebili_imgui
     "-framework Cocoa"

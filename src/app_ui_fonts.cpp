@@ -61,13 +61,8 @@ void AppImpl::drawFontOverlay(ImVec2 display, double now)
                      | ImGuiWindowFlags_NoBackground);
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
-    for (int i = 6; i >= 1; --i) {
-        const float expand = static_cast<float>(i) * 2.2f;
-        dl->AddRectFilled(ImVec2(card_min.x - expand, card_min.y - expand + 8.0f),
-                          ImVec2(card_max.x + expand, card_max.y + expand + 8.0f),
-                          IM_COL32(0, 0, 0, 10 + (6 - i) * 4), 24.0f + expand);
-    }
-    dl->AddRectFilled(card_min, card_max, ui::color::ModalPanel, 24.0f);
+    ui::drawElevation(dl, card_min, card_max, ui::radius::modal, ui::Elevation::Modal);
+    dl->AddRectFilled(card_min, card_max, ui::color::ModalPanel, ui::radius::modal);
 
     const float inner_x = card_min.x + kFontDialogPaddingX;
     ui::textMid(dl, fonts, ui::type::ModalTitle, inner_x, card_min.y + 54.0f, ui::color::RailText, "自定义字体");
@@ -107,7 +102,7 @@ void AppImpl::drawFontSlots(ImDrawList* dl, ImVec2 card_min, ImVec2 card_max, do
     const ImVec2 c0(inner_x, card_min.y + 126.0f);
     const ImVec2 c1(inner_right, c0.y + 236.0f);
     dl->AddRectFilled(c0, c1, ui::color::ModalPanelAlt, 18.0f);
-    dl->AddRect(c0, c1, IM_COL32(255, 255, 255, 16), 18.0f, 0, 1.0f);
+    dl->AddRect(c0, c1, ui::color::OverlayBorder, 18.0f, 0, 1.0f);
 
     const float text_w = inner_w - 48.0f;
     ui::textMid(dl, fonts, ui::type::Meta, c0.x + 24.0f, c0.y + 34.0f, ui::color::ModalMuted, "当前字体");
@@ -149,7 +144,7 @@ void AppImpl::drawFontSlots(ImDrawList* dl, ImVec2 card_min, ImVec2 card_max, do
                 ui::ellipsize(fonts, ui::type::Caption, notice, inner_w));
 
     const float divider_y = card_min.y + 424.0f;
-    dl->AddLine(ImVec2(inner_x, divider_y), ImVec2(inner_right, divider_y), IM_COL32(255, 255, 255, 24), 1.0f);
+    dl->AddLine(ImVec2(inner_x, divider_y), ImVec2(inner_right, divider_y), ui::color::OverlayDivider, 1.0f);
     const float footer_y = card_max.y - 66.0f;
     const float footer_center = footer_y + 20.0f;
     ui::textMid(dl, fonts, ui::type::Caption, inner_x, footer_center, ui::color::ModalMuted,
@@ -185,7 +180,7 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
     const ImVec2 list_min(inner_x, card_min.y + 126.0f);
     const ImVec2 list_max(inner_right, list_min.y + 282.0f);
     dl->AddRectFilled(list_min, list_max, ui::color::ModalPanelAlt, 16.0f);
-    dl->AddRect(list_min, list_max, IM_COL32(255, 255, 255, 16), 16.0f, 0, 1.0f);
+    dl->AddRect(list_min, list_max, ui::color::OverlayBorder, 16.0f, 0, 1.0f);
 
     const ImVec2 view_min(list_min.x + 8.0f, list_min.y + 8.0f);
     const ImVec2 view_max(list_max.x - 18.0f, list_max.y - 8.0f);
@@ -218,7 +213,7 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
                 dl->AddRectFilled(row_pos, row_pos + row_size, ui::withAlpha(ui::color::Cyan, 0.16f), 11.0f);
                 dl->AddRect(row_pos, row_pos + row_size, ui::withAlpha(ui::color::Cyan, 0.62f), 11.0f, 0, 1.0f);
             } else if (row.hovered) {
-                dl->AddRectFilled(row_pos, row_pos + row_size, IM_COL32(255, 255, 255, 14), 11.0f);
+                dl->AddRectFilled(row_pos, row_pos + row_size, ui::color::OverlayHover, 11.0f);
             }
 
             const float cy = row_y + kFamilyRowHeight * 0.5f;
@@ -246,14 +241,14 @@ void AppImpl::drawFontFacePicker(ImDrawList* dl, ImVec2 card_min, ImVec2 card_ma
             const float track_x = list_max.x - 10.0f;
             const float thumb_h = std::max(36.0f, view_h * (view_h / content_h));
             const float thumb_y = view_min.y + (pending_font_scroll / max_scroll) * (view_h - thumb_h);
-            dl->AddRectFilled(ImVec2(track_x, view_min.y), ImVec2(track_x + 4.0f, view_max.y), IM_COL32(255, 255, 255, 22), 2.0f);
+            dl->AddRectFilled(ImVec2(track_x, view_min.y), ImVec2(track_x + 4.0f, view_max.y), ui::color::OverlayScrollbarTrack, 2.0f);
             dl->AddRectFilled(ImVec2(track_x, thumb_y), ImVec2(track_x + 4.0f, thumb_y + thumb_h),
                               ui::withAlpha(ui::color::Cyan, 0.68f), 2.0f);
         }
     }
 
     const float divider_y = card_min.y + 426.0f;
-    dl->AddLine(ImVec2(inner_x, divider_y), ImVec2(inner_right, divider_y), IM_COL32(255, 255, 255, 24), 1.0f);
+    dl->AddLine(ImVec2(inner_x, divider_y), ImVec2(inner_right, divider_y), ui::color::OverlayDivider, 1.0f);
     const float footer_y = card_max.y - 66.0f;
     const float footer_center = footer_y + 20.0f;
     const std::string count_label = "共 " + std::to_string(pending_font_families.size()) + " 个字体家族";

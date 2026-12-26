@@ -50,7 +50,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         dl->AddImage(brand_texture, brand_min, brand_min + ImVec2(kBrandWidth, kBrandWidth / kBrandAspect));
     }
 
-    // 导航
+    // 导航：组件样式全部由 ui::navItem 负责，页面只提供语义与位置。
     struct NavItem {
         const char* label;
         ui::Icon icon;
@@ -66,22 +66,12 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         const ImVec2 pos(14.0f, y);
         const ImVec2 size(184.0f, 48.0f);
         const bool active = !settings_page && active_kind == item.kind;
-        ui::a11y::addButton(item.id, item.label, {pos.x, pos.y, size.x, size.y}, true, active);
-        const ui::ButtonState state = ui::hitButton(item.id, pos, size, true);
-        ImU32 background = IM_COL32(0, 0, 0, 0);
-        if (active) {
-            background = state.active ? mixColor(ui::color::Cyan, ui::color::OnAccent, 0.12f) : ui::color::Cyan;
-        } else if (state.hovered) {
-            background = state.active ? ui::color::SidebarHover : ui::color::SidebarCard;
-        }
-        if (background)
-            dl->AddRectFilled(pos, pos + size, background, 14.0f);
-        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::SidebarText : ui::color::SidebarMuted);
-        ui::icon(dl, fonts, item.icon, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground);
-        ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, item.label);
-        if (active) {
-            dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::OnAccent);
-        }
+        ui::NavItemSpec spec;
+        spec.id = item.id;
+        spec.label = item.label;
+        spec.icon = item.icon;
+        spec.selected = active;
+        const ui::ButtonState state = ui::navItem(fonts, pos, size, spec);
         if (state.pressed) {
             settings_page = false;
             switchFeed(item.kind);
@@ -93,22 +83,12 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
     {
         const ImVec2 pos(14.0f, H - 72.0f);
         const ImVec2 size(184.0f, 48.0f);
-        const bool active = settings_page;
-        ui::a11y::addButton("nav_settings", "设置", {pos.x, pos.y, size.x, size.y}, true, active);
-        const ui::ButtonState state = ui::hitButton("##nav_settings", pos, size, true);
-        ImU32 background = IM_COL32(0, 0, 0, 0);
-        if (active) {
-            background = state.active ? mixColor(ui::color::Cyan, ui::color::OnAccent, 0.12f) : ui::color::Cyan;
-        } else if (state.hovered) {
-            background = state.active ? ui::color::SidebarHover : ui::color::SidebarCard;
-        }
-        if (background)
-            dl->AddRectFilled(pos, pos + size, background, 14.0f);
-        const ImU32 foreground = active ? ui::color::OnAccent : (state.hovered ? ui::color::SidebarText : ui::color::SidebarMuted);
-        ui::icon(dl, fonts, ui::Icon::Settings, ImVec2(pos.x + 27.0f, pos.y + 24.0f), 19.0f, foreground);
-        ui::textMid(dl, fonts, ui::type::Nav, pos.x + 48.0f, pos.y + 24.0f, foreground, "设置");
-        if (active)
-            dl->AddCircleFilled(ImVec2(pos.x + size.x - 18.0f, pos.y + 24.0f), 3.5f, ui::color::OnAccent);
+        ui::NavItemSpec spec;
+        spec.id = "##nav_settings";
+        spec.label = "设置";
+        spec.icon = ui::Icon::Settings;
+        spec.selected = settings_page;
+        const ui::ButtonState state = ui::navItem(fonts, pos, size, spec);
         if (state.pressed)
             settings_page = true;
     }
@@ -127,11 +107,11 @@ void AppImpl::drawAvatar(ImDrawList* dl, ImVec2 center, float radius, ImU32 fall
     if (tex != ImTextureID_Invalid) {
         dl->AddImageRounded(tex, ImVec2(center.x - radius, center.y - radius),
                             ImVec2(center.x + radius, center.y + radius), ImVec2(0, 0), ImVec2(1, 1),
-                            IM_COL32_WHITE, radius);
+                            ui::color::ImageTint, radius);
         return;
     }
     const uint32_t hash = hashText(profile.uname);
-    const PalettePair& palette = kCoverPalettes[hash % (sizeof(kCoverPalettes) / sizeof(kCoverPalettes[0]))];
+    const ui::CoverPalette& palette = ui::coverPalette(hash);
     dl->AddCircleFilled(center, radius, failed_images.contains(profile.face_url) ? palette.base : ui::color::RailCardHover);
     const std::string initial = firstUtf8Character(profile.uname);
     ui::textCenter(dl, fonts, ui::TypeStyle{ui::FontWeight::Strong, radius * 1.25f, 0.0f}, center, ui::color::RailText, initial);
@@ -151,21 +131,5 @@ void AppImpl::drawToast(ImDrawList* dl, ImVec2 display, double now)
     if (alpha <= 0.01f)
         return;
 
-    const std::string message = ui::ellipsize(fonts, ui::type::BodySmall, toast_message, std::min(520.0f, display.x - 120.0f));
-    const float text_w = ui::measureWidth(fonts, ui::type::BodySmall, message);
-    const float box_w = text_w + 52.0f;
-    const float box_h = 42.0f;
-    const ImVec2 p1(display.x - 26.0f, display.y - 24.0f);
-    const ImVec2 p0(p1.x - box_w, p1.y - box_h);
-    ui::a11y::addToast(message, {p0.x, p0.y, p1.x - p0.x, p1.y - p0.y});
-
-    for (int i = 3; i >= 1; --i) {
-        const float e = static_cast<float>(i) * 2.0f;
-        dl->AddRectFilled(ImVec2(p0.x - e, p0.y - e + 5.0f), ImVec2(p1.x + e, p1.y + e + 5.0f),
-                          IM_COL32(0, 0, 0, static_cast<int>(8 * alpha)), 14.0f + e);
-    }
-    dl->AddRectFilled(p0, p1, ui::withAlpha(ui::color::ModalPanel, 0.97f * alpha), 14.0f);
-    dl->AddRect(p0, p1, ui::withAlpha(IM_COL32(255, 255, 255, 255), 0.08f * alpha), 14.0f, 0, 1.0f);
-    dl->AddCircleFilled(ImVec2(p0.x + 18.0f, p0.y + 21.0f), 3.5f, ui::withAlpha(toast_accent, alpha));
-    ui::textMid(dl, fonts, ui::type::BodySmall, p0.x + 30.0f, p0.y + 21.0f, ui::withAlpha(ui::color::RailText, alpha), message);
+    ui::toast(dl, fonts, display, toast_message, toast_accent, alpha);
 }

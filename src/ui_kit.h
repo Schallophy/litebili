@@ -144,6 +144,26 @@ inline const ImU32 PaperSubtle = IM_COL32(142, 142, 153, 255);
 inline const ImU32 PaperLine = IM_COL32(228, 228, 233, 255);
 inline const ImU32 PaperDanger = IM_COL32(217, 45, 32, 255);
 inline const ImU32 PaperDangerSoft = IM_COL32(254, 236, 235, 255);
+
+// 固定深色弹层内部的中性描边 / 悬停 / 键帽；不随浅色主题反转。
+inline const ImU32 OverlayBorder = IM_COL32(255, 255, 255, 16);
+inline const ImU32 OverlayDivider = IM_COL32(255, 255, 255, 24);
+inline const ImU32 OverlayHover = IM_COL32(255, 255, 255, 14);
+inline const ImU32 OverlayGlassBorder = IM_COL32(255, 255, 255, 30);
+inline const ImU32 OverlayKeycap = IM_COL32(255, 255, 255, 18);
+inline const ImU32 OverlayKeycapBorder = IM_COL32(255, 255, 255, 38);
+inline const ImU32 OverlayScrollbarTrack = IM_COL32(255, 255, 255, 22);
+inline const ImU32 OverlayStrongText = IM_COL32(244, 244, 246, 255);
+inline const ImU32 OverlayStepIdleBorder = IM_COL32(255, 255, 255, 26);
+inline const ImU32 OverlayStepLink = IM_COL32(255, 255, 255, 20);
+inline const ImU32 OverlayGlassStroke = IM_COL32(255, 255, 255, 22);
+
+// 媒体封面上的固定暗色角标与浅色投影。
+inline const ImU32 MediaLabelBg = IM_COL32(17, 17, 19, 190);
+inline const ImU32 MediaDurationBg = IM_COL32(17, 17, 19, 204);
+inline const ImU32 ShadeSoft = IM_COL32(0, 0, 0, 22);
+inline const ImU32 ImageTint = IM_COL32_WHITE;
+inline const ImU32 Clear = IM_COL32(0, 0, 0, 0);
 } // namespace color
 
 inline ImU32 withAlpha(ImU32 color, float alpha)
@@ -207,6 +227,63 @@ inline constexpr TypeStyle Badge{FontWeight::Regular, 15.0f, 20.0f};
 inline constexpr TypeStyle BadgeStrong{FontWeight::Strong, 15.0f, 20.0f};
 inline constexpr TypeStyle Micro{FontWeight::Strong, 13.6f, 18.0f};
 } // namespace type
+
+// --- 设计语言 token ---
+// 页面只组合组件与内容；间距、圆角、描边、阴影强度统一从这里取值。
+namespace space {
+inline constexpr float xxs = 2.0f;
+inline constexpr float xs = 4.0f;
+inline constexpr float sm = 6.0f;
+inline constexpr float md = 8.0f;
+inline constexpr float lg = 10.0f;
+inline constexpr float xl = 12.0f;
+inline constexpr float xxl = 16.0f;
+inline constexpr float xxxl = 20.0f;
+inline constexpr float huge = 24.0f;
+inline constexpr float giant = 32.0f;
+inline constexpr float page = 34.0f;
+} // namespace space
+
+namespace radius {
+inline constexpr float xs = 4.0f;
+inline constexpr float sm = 6.0f;
+inline constexpr float md = 8.0f;
+inline constexpr float lg = 10.0f;
+inline constexpr float field = 11.0f;
+inline constexpr float xl = 12.0f;
+inline constexpr float xxl = 14.0f;
+inline constexpr float media = 13.0f;
+inline constexpr float card = 18.0f;
+inline constexpr float panel = 22.0f;
+inline constexpr float modal = 24.0f;
+inline constexpr float pill = 999.0f;
+} // namespace radius
+
+namespace stroke {
+inline constexpr float hairline = 1.0f;
+inline constexpr float focus = 1.5f;
+} // namespace stroke
+
+// 浮层层次：颜色、扩散范围、纵向偏移与透明度都由 ui_kit 决定。
+enum class Elevation {
+    Tooltip,
+    Popup,
+    Modal,
+    Toast,
+};
+void drawElevation(ImDrawList* draw_list, ImVec2 p0, ImVec2 p1, float rounding, Elevation level,
+                   float opacity = 1.0f);
+
+// 通用颜色运算。
+inline ImU32 mixColor(ImU32 from, ImU32 to, float amount)
+{
+    auto channel = [&](int shift) {
+        const float a = static_cast<float>((from >> shift) & 0xFF);
+        const float b = static_cast<float>((to >> shift) & 0xFF);
+        return static_cast<int>(a + (b - a) * std::clamp(amount, 0.0f, 1.0f) + 0.5f);
+    };
+    return IM_COL32(channel(IM_COL32_R_SHIFT), channel(IM_COL32_G_SHIFT), channel(IM_COL32_B_SHIFT), 255);
+}
 
 void text(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style, ImVec2 pos,
           ImU32 color, std::string_view value);
@@ -293,5 +370,94 @@ struct ButtonResult {
 // 在 pos 左上角绘制按钮并处理交互。time 用于 spinner 旋转。
 ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const ButtonSpec& spec,
                     double time = 0.0);
+
+// 侧栏导航项：选中指示、图标与文字颜色、圆角、激活圆点都由组件负责。
+struct NavItemSpec {
+    std::string_view id;
+    std::string_view label;
+    Icon icon = Icon::None;
+    bool selected = false;
+    bool enabled = true;
+};
+ButtonState navItem(const Fonts& fonts, ImVec2 pos, ImVec2 size, const NavItemSpec& spec);
+
+// 分段选择器：以右侧中心为锚向左排布，自动测量标签宽度；返回点击索引与轨道边界。
+struct SegmentedOption {
+    std::string id;
+    std::string label;
+    bool selected = false;
+};
+struct SegmentedResult {
+    int clicked = -1;
+    ImVec2 min;
+    ImVec2 max;
+};
+SegmentedResult segmentedControl(const Fonts& fonts, ImVec2 right_center,
+                                 const std::vector<SegmentedOption>& options);
+
+// 单行输入框：外观、聚焦描边、内边距由组件统一处理，并登记为 Accessibility 文本输入。
+struct TextFieldSpec {
+    std::string_view a11y_label;
+    std::string_view a11y_help;
+    const char* hint = nullptr;
+    float width = 248.0f;
+    float height = 40.0f;
+    bool focused = false;
+};
+struct TextFieldResult {
+    bool hovered = false;
+    bool active = false;
+    bool activated = false;
+    bool submitted = false;
+    bool changed = false;
+};
+TextFieldResult textField(const Fonts& fonts, const char* id, char* buffer, size_t buffer_size, ImVec2 pos,
+                          const TextFieldSpec& spec, ImGuiInputTextFlags flags = 0);
+
+// 浮层候选列表：抬升表面、阴影、悬停 / 键盘高亮、当前项勾选、滚轮与滚动条全在组件内部。
+// 调用方只提供过滤后的条目和锚点；state 由页面持有，在编辑会话开始 / 结束时重置。
+struct PopupListState {
+    int first = 0;
+    int highlighted = 0;
+    float wheel = 0.0f;
+};
+struct PopupListItem {
+    std::string id;
+    std::string label;
+    bool current = false;
+    bool enabled = true;
+};
+struct PopupListSpec {
+    int max_visible = 6;
+    std::string_view empty_text;
+    std::string_view empty_a11y_id = "popup_empty";
+};
+struct PopupListResult {
+    int clicked = -1;
+    bool pointer_inside = false;
+};
+PopupListResult popupList(const Fonts& fonts, ImVec2 pos, float width, const std::vector<PopupListItem>& items,
+                          PopupListState& state, const PopupListSpec& spec = {});
+
+// 媒体角标：暗色底、白字、字号与胶囊尺寸固定。
+enum class BadgeKind {
+    MediaLabel,
+    MediaDuration,
+};
+ImVec2 badgeSize(const Fonts& fonts, BadgeKind kind, std::string_view text);
+void badge(ImDrawList* draw_list, const Fonts& fonts, BadgeKind kind, ImVec2 top_left, std::string_view text);
+
+// Toast：两行内省略、底部右侧位置、阴影、强调点与文字样式统一。
+void toast(ImDrawList* draw_list, const Fonts& fonts, ImVec2 display, std::string_view message,
+           ImU32 accent, float opacity);
+
+// 头像占位与作者指示点的内容调色板，同样属于设计语言。
+struct CoverPalette {
+    ImU32 base;
+    ImU32 blob;
+    ImU32 accent;
+};
+const CoverPalette& coverPalette(size_t index);
+ImU32 authorAccent(size_t index);
 
 } // namespace ui
