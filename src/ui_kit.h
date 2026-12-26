@@ -128,6 +128,12 @@ inline ImU32 SkeletonBarA = IM_COL32(216, 218, 224, 255);
 inline ImU32 SkeletonBarB = IM_COL32(228, 230, 235, 255);
 inline ImU32 SkeletonHighlight = IM_COL32(255, 255, 255, 66);
 
+// 浮层菜单：比所在面板略抬升；高亮只做中性提亮，不把整行染成强调色。
+inline ImU32 PopupSurface = IM_COL32(255, 255, 255, 255);
+inline ImU32 PopupBorder = IM_COL32(216, 216, 224, 255);
+inline ImU32 PopupHighlight = IM_COL32(238, 238, 242, 255);
+inline ImU32 PopupScrollbar = IM_COL32(140, 140, 150, 255);
+
 // 登录弹窗左半边的纸质浅色面板在所有主题下保持浅色，保证二维码可扫。
 inline const ImU32 Paper = IM_COL32(255, 255, 255, 255);
 inline const ImU32 PaperAlt = IM_COL32(249, 250, 251, 255);

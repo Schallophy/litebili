@@ -348,14 +348,15 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const bool show_dropdown = font_editor_open;
         if (show_dropdown) {
             constexpr float kRowHeight = 36.0f;
-            constexpr float kListPad = 4.0f;
-            constexpr float kDropdownWidth = 320.0f;
+            constexpr float kListPad = 5.0f;
+            constexpr float kDropdownWidth = kInputWidth; // 与输入框等宽同边，像一个整体控件
             const int total = total_matches;
             const int visible = visible_count;
-            const float list_height = kListPad * 2.0f + (visible > 0 ? static_cast<float>(visible) * kRowHeight : 38.0f);
+            const float list_height = kListPad * 2.0f + (visible > 0 ? static_cast<float>(visible) * kRowHeight : 40.0f);
             const ImVec2 drop_min(row_right - kDropdownWidth, input_max.y + 8.0f);
             const ImVec2 drop_max(drop_min.x + kDropdownWidth, drop_min.y + list_height);
             pointer_in_dropdown = ImGui::IsMouseHoveringRect(drop_min, drop_max);
+            const float scroll_gutter = total > visible ? 10.0f : 0.0f;
 
             // 滚轮按行滚动可见窗口；触控板的精确小增量先累计，再折算为整行。
             ImGuiIO& io = ImGui::GetIO();
@@ -370,14 +371,16 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
                 }
             }
             const int first = font_dropdown_first;
-            for (int layer = 4; layer >= 1; --layer) {
-                const float expand = static_cast<float>(layer) * 1.8f;
-                dl->AddRectFilled(ImVec2(drop_min.x - expand, drop_min.y - expand + 4.0f),
-                                  ImVec2(drop_max.x + expand, drop_max.y + expand + 4.0f),
-                                  IM_COL32(0, 0, 0, 8), 14.0f + expand);
+            const bool dark_theme = ui::currentTheme() == ui::Theme::Dark;
+            for (int layer = 6; layer >= 1; --layer) {
+                const float expand = static_cast<float>(layer) * 1.25f;
+                const float offset_y = 3.0f + static_cast<float>(layer) * 0.45f;
+                dl->AddRectFilled(ImVec2(drop_min.x - expand, drop_min.y - expand + offset_y),
+                                  ImVec2(drop_max.x + expand, drop_max.y + expand + offset_y),
+                                  IM_COL32(0, 0, 0, dark_theme ? 9 : 6), 13.0f + expand);
             }
-            dl->AddRectFilled(drop_min, drop_max, ui::color::Surface, 14.0f);
-            dl->AddRect(drop_min, drop_max, ui::color::LineStrong, 14.0f, 0, 1.0f);
+            dl->AddRectFilled(drop_min, drop_max, ui::color::PopupSurface, 13.0f);
+            dl->AddRect(drop_min, drop_max, ui::color::PopupBorder, 13.0f, 0, 1.0f);
 
             if (visible == 0) {
                 ui::textCenter(dl, fonts, ui::type::Caption,
@@ -396,29 +399,36 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
                     const ui::ButtonState state = ui::hitButton(option_id.c_str(), option_min, option_max - option_min, true);
                     if (state.hovered)
                         font_suggestion_highlight = index;
-                    if (index == font_suggestion_highlight)
-                        dl->AddRectFilled(option_min, option_max, ui::color::CyanSoft, 9.0f);
-                    else if (state.hovered)
-                        dl->AddRectFilled(option_min, option_max, ui::withAlpha(ui::color::Ink, 0.06f), 9.0f);
-                    const std::string label = ui::ellipsize(fonts, ui::type::BodySmall, *matches[static_cast<size_t>(index)],
-                                                            (option_max.x - option_min.x) - 24.0f);
-                    ui::textMid(dl, fonts, ui::type::BodySmall, option_min.x + 12.0f,
-                                option_min.y + (option_max.y - option_min.y) * 0.5f,
-                                index == font_suggestion_highlight ? ui::color::Ink : ui::color::Text, label);
+                    const bool highlighted = index == font_suggestion_highlight;
+                    const bool current = *matches[static_cast<size_t>(index)] == fonts.family_label;
+                    const float row_center_y = option_min.y + (option_max.y - option_min.y) * 0.5f;
+                    if (highlighted)
+                        dl->AddRectFilled(option_min, option_max, ui::color::PopupHighlight, 8.0f);
+                    const float check_space = current ? 20.0f : 0.0f;
+                    const std::string label = ui::ellipsize(
+                        fonts, ui::type::BodySmall, *matches[static_cast<size_t>(index)],
+                        (option_max.x - option_min.x) - 24.0f - scroll_gutter - check_space);
+                    ui::textMid(dl, fonts, ui::type::BodySmall, option_min.x + 12.0f, row_center_y,
+                                highlighted ? ui::color::Ink : ui::color::Text, label);
+                    if (current) {
+                        // 已应用的字体是持久状态，用一个小勾标识；悬停高亮只做中性提亮。
+                        const ImVec2 check_center(option_max.x - scroll_gutter - 13.0f, row_center_y);
+                        ui::icon(dl, fonts, ui::Icon::Check, check_center, 14.0f, ui::color::Cyan);
+                    }
                     if (state.pressed)
                         clicked_index = index;
                 }
                 if (total > visible) {
-                    const float track_x = drop_max.x - 9.0f;
-                    const float track_top = drop_min.y + 6.0f;
-                    const float track_h = list_height - 12.0f;
-                    const float thumb_h = std::max(28.0f, track_h * static_cast<float>(visible) / static_cast<float>(total));
+                    const float track_x = drop_max.x - 8.5f;
+                    const float track_top = drop_min.y + 8.0f;
+                    const float track_h = list_height - 16.0f;
+                    const float thumb_h = std::max(24.0f, track_h * static_cast<float>(visible) / static_cast<float>(total));
                     const float thumb_y = track_top + (track_h - thumb_h)
                         * static_cast<float>(first) / static_cast<float>(max_first);
-                    dl->AddRectFilled(ImVec2(track_x, track_top), ImVec2(track_x + 4.0f, track_top + track_h),
-                                      ui::withAlpha(ui::color::Muted, 0.22f), 2.0f);
-                    dl->AddRectFilled(ImVec2(track_x, thumb_y), ImVec2(track_x + 4.0f, thumb_y + thumb_h),
-                                      ui::withAlpha(ui::color::Muted, 0.62f), 2.0f);
+                    dl->AddRectFilled(ImVec2(track_x, track_top), ImVec2(track_x + 3.0f, track_top + track_h),
+                                      ui::withAlpha(ui::color::PopupScrollbar, 0.18f), 1.5f);
+                    dl->AddRectFilled(ImVec2(track_x, thumb_y), ImVec2(track_x + 3.0f, thumb_y + thumb_h),
+                                      ui::withAlpha(ui::color::PopupScrollbar, 0.72f), 1.5f);
                 }
             }
         }

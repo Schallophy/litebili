@@ -14,6 +14,7 @@ struct Palette {
     ImU32 GhostLightFg, GhostLightHover, GhostLightPressed, GhostLightDisabled;
     ImU32 PrimaryBg, PrimaryHover, PrimaryPressed, PrimaryDisabledBg, PrimaryFg, PrimaryDisabledFg;
     ImU32 SkeletonCoverA, SkeletonCoverB, SkeletonBarA, SkeletonBarB, SkeletonHighlight;
+    ImU32 PopupSurface, PopupBorder, PopupHighlight, PopupScrollbar;
 };
 
 constexpr Palette kLight = {
@@ -39,6 +40,8 @@ constexpr Palette kLight = {
     IM_COL32(93, 93, 102, 255), IM_COL32(250, 250, 250, 255), IM_COL32(250, 250, 250, 199),
     IM_COL32(222, 224, 229, 255), IM_COL32(233, 234, 238, 255), IM_COL32(216, 218, 224, 255),
     IM_COL32(228, 230, 235, 255), IM_COL32(255, 255, 255, 66),
+    IM_COL32(255, 255, 255, 255), IM_COL32(216, 216, 224, 255), IM_COL32(238, 238, 242, 255),
+    IM_COL32(140, 140, 150, 255),
 };
 
 constexpr Palette kDark = {
@@ -64,6 +67,8 @@ constexpr Palette kDark = {
     IM_COL32(58, 58, 64, 255), IM_COL32(18, 18, 21, 255), IM_COL32(128, 128, 140, 255),
     IM_COL32(39, 39, 44, 255), IM_COL32(50, 50, 57, 255), IM_COL32(49, 49, 56, 255),
     IM_COL32(62, 62, 71, 255), IM_COL32(255, 255, 255, 22),
+    IM_COL32(38, 38, 42, 255), IM_COL32(72, 72, 80, 255), IM_COL32(255, 255, 255, 20),
+    IM_COL32(132, 132, 142, 255),
 };
 
 Theme g_theme = Theme::Light;
@@ -126,6 +131,10 @@ void applyPalette(const Palette& palette)
     APPLY(SkeletonBarA);
     APPLY(SkeletonBarB);
     APPLY(SkeletonHighlight);
+    APPLY(PopupSurface);
+    APPLY(PopupBorder);
+    APPLY(PopupHighlight);
+    APPLY(PopupScrollbar);
 #undef APPLY
 }
 
