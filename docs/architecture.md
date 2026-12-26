@@ -29,7 +29,7 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 - `main.mm` 的 `LiteBiliAppDelegate` 创建 `NSWindow` 与自定义 `LiteBiliView`。视图的 backing layer 是 `CAMetalLayer`，`layer.delegate = view`；`NSApplication` 主 run loop 驱动事件，`NSTimer` 以 60Hz（Common Modes 与 Event Tracking Mode）驱动普通帧。
 - **实时缩放**：`LiteBiliView` 的 `displayLayer:` 在 AppKit 的 Core Animation 事务中被调用。此时 `window.inLiveResize` 为真，`CAMetalLayer.presentsWithTransaction = YES`；命令缓冲先 `commit`、`waitUntilScheduled`，再直接 `[drawable present]`，让新尺寸的帧和窗口边界在同一事务呈现。timer 在 live resize 期间不提交帧，避免异步帧造成拉伸或裁切。
 - 每帧从 `[view convertRectToBacking:view.bounds]` 取得实际像素尺寸更新 `drawableSize`；ImGui 的布局尺寸由 `view.bounds` 的点数决定，侧栏宽度和图标比例不随窗口缩放变化。`contentsGravity = kCAGravityTopLeft` 仅作为极端掉帧时的防拉伸保护。
-- 启动时加载字体与 ImGui 后端，创建 `TextureCache` 与 `App`。退出由 `applicationShouldTerminateAfterLastWindowClosed:`、`⌘W` 关闭窗口与菜单 `⌘Q` 走 AppKit 终止流程；`applicationWillTerminate:` 停止 timer 并调用 `shutdownApplication()` 释放 `App` / `TextureCache`、移除控制套接字并关闭 ImGui 后端，`[NSApp run]` 返回后再做幂等清理。
+- 启动时加载字体与 ImGui 后端，创建 `TextureCache` 与 `App`。`applicationShouldTerminateAfterLastWindowClosed:` 返回 `NO`：`⌘W`、`performClose:` 与红色关闭按钮只关闭窗口并停掉 timer，进程和 `App` 继续留在 Dock；`applicationShouldHandleReopen:hasVisibleWindows:` 在 Dock 图标被点击时重新 order front 同一窗口并恢复 timer。只有菜单 `⌘Q` 等真正终止时才走 `applicationWillTerminate:`，停止 timer 并调用 `shutdownApplication()` 释放 `App` / `TextureCache`、移除控制套接字并关闭 ImGui 后端；`[NSApp run]` 返回后再做幂等清理。
 - 透明标题栏被全尺寸内容视图覆盖，顶部 28pt 由 `LiteBiliView mouseDown:` 接管：双击时读取 `AppleActionOnDoubleClick`，`Minimize` 调 `performMiniaturize:`，`None` 忽略，其余按系统默认调用 `performZoom:` 在标准窗口与当前尺寸间切换。主菜单“文件 → 关闭窗口”绑定 `performClose:` 与 `⌘W`。
 - 窗口最小化、隐藏或完全被遮挡时 `canRender()` 返回 false，不调用 `nextDrawable`；timer 仍只做一次轻量检查。后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
 

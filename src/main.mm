@@ -425,13 +425,10 @@ void shutdownApplication(NativeContext& context)
 
 @implementation LiteBiliAppDelegate
 
-- (void)applicationDidFinishLaunching:(NSNotification*)notification
+- (void)startFrameTimer
 {
-    (void)notification;
-    if (!self.nativeContext || !startApplication(*self.nativeContext, self)) {
-        [NSApp terminate:nil];
+    if (self.frameTimer)
         return;
-    }
     __weak LiteBiliAppDelegate* weakSelf = self;
     self.frameTimer = [NSTimer timerWithTimeInterval:1.0 / 60.0 repeats:YES block:^(NSTimer* timer) {
         (void)timer;
@@ -445,6 +442,16 @@ void shutdownApplication(NativeContext& context)
     NSRunLoop* main_loop = [NSRunLoop mainRunLoop];
     [main_loop addTimer:self.frameTimer forMode:NSRunLoopCommonModes];
     [main_loop addTimer:self.frameTimer forMode:NSEventTrackingRunLoopMode];
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification*)notification
+{
+    (void)notification;
+    if (!self.nativeContext || !startApplication(*self.nativeContext, self)) {
+        [NSApp terminate:nil];
+        return;
+    }
+    [self startFrameTimer];
 }
 
 - (void)applicationWillTerminate:(NSNotification*)notification
@@ -467,6 +474,18 @@ void shutdownApplication(NativeContext& context)
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender
 {
     (void)sender;
+    return NO;
+}
+
+- (BOOL)applicationShouldHandleReopen:(NSApplication*)sender hasVisibleWindows:(BOOL)has_visible_windows
+{
+    (void)sender;
+    NativeContext* context = self.nativeContext;
+    if (!has_visible_windows && context && context->window) {
+        [context->window makeKeyAndOrderFront:nil];
+        [self startFrameTimer];
+        renderNativeFrame(context);
+    }
     return YES;
 }
 
