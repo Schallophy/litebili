@@ -163,12 +163,11 @@ void utf8PopBack(std::string& value);
 
 // --- 图标与开关状态 ---
 
-// 图标取随包的 Lucide 图标字体；字体缺失时回退到自绘矢量。
-// rotation 以弧度绕 center 旋转，供 spinner 使用。
+// 图标只使用随包的 Lucide 图标字体；rotation 以弧度绕 center 旋转，供 spinner 使用。
 void icon(ImDrawList* draw_list, const Fonts& fonts, Icon kind, ImVec2 center, float size, ImU32 color,
-          float stroke = 1.8f, float rotation = 0.0f);
+          float rotation = 0.0f);
 void spinner(const Fonts& fonts, ImDrawList* draw_list, ImVec2 center, float radius, ImU32 color,
-             float time, float stroke = 2.0f);
+             float time);
 
 struct ButtonState {
     bool pressed = false;

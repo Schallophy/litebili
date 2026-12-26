@@ -18,8 +18,6 @@ namespace ui {
 
 namespace {
 
-constexpr float kPi = 3.14159265358979323846f;
-
 struct Codepoint {
     uint32_t value = 0;
     size_t offset = 0;
@@ -142,36 +140,6 @@ std::vector<Token> tokenize(const std::string& text)
     }
     flushWord();
     return tokens;
-}
-
-void addPolyline(ImDrawList* draw_list, const std::vector<ImVec2>& points, ImU32 color,
-                 float thickness, bool closed = false)
-{
-    if (points.size() < 2)
-        return;
-    draw_list->AddPolyline(points.data(), static_cast<int>(points.size()), color,
-                           closed ? ImDrawFlags_Closed : 0, thickness);
-}
-
-
-std::vector<ImVec2> bezier(ImVec2 p0, ImVec2 p1, ImVec2 p2, ImVec2 p3, int segments)
-{
-    std::vector<ImVec2> out;
-    out.reserve(static_cast<size_t>(segments + 1));
-    for (int i = 0; i <= segments; ++i) {
-        const float t = static_cast<float>(i) / static_cast<float>(segments);
-        const float u = 1.0f - t;
-        out.push_back(ImVec2(
-            u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-            u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y));
-    }
-    return out;
-}
-
-void appendPoints(std::vector<ImVec2>& dst, const std::vector<ImVec2>& src, bool skip_first = true)
-{
-    for (size_t i = skip_first ? 1 : 0; i < src.size(); ++i)
-        dst.push_back(src[i]);
 }
 
 } // namespace
@@ -643,197 +611,24 @@ void drawGlyphIcon(ImDrawList* draw_list, ImFont* font, float size, ImVec2 cente
     }
 }
 
-void drawVectorIcon(ImDrawList* draw_list, Icon kind, ImVec2 center, float size, ImU32 color,
-          float stroke, float rotation)
-{
-    if (!draw_list)
-        return;
-    const float half = size * 0.5f;
-    auto P = [&](float x, float y) { return ImVec2(center.x + x * size, center.y + y * size); };
-
-    switch (kind) {
-    case Icon::None:
-        break;
-    case Icon::Spark: {
-        const std::vector<ImVec2> points = {
-            P(0.0f, -0.5f), P(0.14f, -0.14f), P(0.5f, 0.0f), P(0.14f, 0.14f),
-            P(0.0f, 0.5f), P(-0.14f, 0.14f), P(-0.5f, 0.0f), P(-0.14f, -0.14f),
-        };
-        draw_list->AddConcavePolyFilled(points.data(), static_cast<int>(points.size()), color);
-        break;
-    }
-    case Icon::Flame: {
-        // 轮廓火苗：两段贝塞尔曲线收成水滴形。
-        std::vector<ImVec2> points;
-        appendPoints(points, bezier(P(0.02f, -0.50f), P(0.14f, -0.28f), P(0.42f, -0.08f), P(0.36f, 0.22f), 10), false);
-        appendPoints(points, bezier(P(0.36f, 0.22f), P(0.32f, 0.39f), P(0.16f, 0.49f), P(0.0f, 0.49f), 8));
-        appendPoints(points, bezier(P(0.0f, 0.49f), P(-0.16f, 0.49f), P(-0.36f, 0.38f), P(-0.38f, 0.16f), 8));
-        appendPoints(points, bezier(P(-0.38f, 0.16f), P(-0.40f, -0.06f), P(-0.25f, -0.23f), P(-0.17f, -0.10f), 8));
-        appendPoints(points, bezier(P(-0.17f, -0.10f), P(-0.13f, -0.28f), P(-0.04f, -0.36f), P(0.02f, -0.50f), 8));
-        addPolyline(draw_list, points, color, stroke, true);
-        break;
-    }
-    case Icon::Refresh: {
-        const float radius = 0.36f * size;
-        const float start = -0.35f * kPi + rotation;
-        const float end = 1.35f * kPi + rotation;
-        std::vector<ImVec2> arc;
-        constexpr int kSegments = 30;
-        for (int i = 0; i <= kSegments; ++i) {
-            const float angle = start + (end - start) * (static_cast<float>(i) / kSegments);
-            arc.emplace_back(center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius);
-        }
-        addPolyline(draw_list, arc, color, stroke);
-        // 箭头在弧线末端，沿顺时针切线方向。
-        const ImVec2 tangent(-std::sin(end), std::cos(end));
-        const ImVec2 normal(-tangent.y, tangent.x);
-        const ImVec2 tip = arc.back() + tangent * (0.18f * size);
-        const ImVec2 base = arc.back() - tangent * (0.02f * size);
-        const std::vector<ImVec2> arrow = {
-            tip, base + normal * (0.15f * size), base - normal * (0.15f * size),
-        };
-        draw_list->AddConvexPolyFilled(arrow.data(), static_cast<int>(arrow.size()), color);
-        break;
-    }
-    case Icon::ChevronLeft:
-    case Icon::ChevronRight: {
-        const float dir = kind == Icon::ChevronLeft ? -1.0f : 1.0f;
-        const std::vector<ImVec2> points = {
-            P(-0.16f * dir, -0.34f), P(0.18f * dir, 0.0f), P(-0.16f * dir, 0.34f),
-        };
-        addPolyline(draw_list, points, color, stroke);
-        break;
-    }
-    case Icon::Play: {
-        const std::vector<ImVec2> points = {
-            P(-0.24f, -0.32f), P(0.34f, 0.0f), P(-0.24f, 0.32f),
-        };
-        draw_list->AddConvexPolyFilled(points.data(), static_cast<int>(points.size()), color);
-        break;
-    }
-    case Icon::Close: {
-        addPolyline(draw_list, {P(-0.30f, -0.30f), P(0.30f, 0.30f)}, color, stroke);
-        addPolyline(draw_list, {P(0.30f, -0.30f), P(-0.30f, 0.30f)}, color, stroke);
-        break;
-    }
-    case Icon::External: {
-        addPolyline(draw_list, {P(-0.28f, 0.28f), P(0.26f, -0.26f)}, color, stroke);
-        addPolyline(draw_list, {P(-0.08f, -0.26f), P(0.26f, -0.26f), P(0.26f, 0.08f)}, color, stroke);
-        break;
-    }
-    case Icon::Danmaku: {
-        const ImVec2 a = P(-0.44f, -0.30f);
-        const ImVec2 b = P(0.44f, 0.30f);
-        draw_list->AddRect(a, b, color, size * 0.18f, 0, std::max(1.2f, stroke * 0.85f));
-        draw_list->AddLine(P(-0.22f, -0.04f), P(0.22f, -0.04f), color, std::max(1.2f, stroke * 0.85f));
-        draw_list->AddLine(P(-0.22f, 0.10f), P(0.08f, 0.10f), color, std::max(1.2f, stroke * 0.85f));
-        break;
-    }
-    case Icon::Qr: {
-        // 11×11 模块网格：三个角各占 5×5 的定位图案，右下 5×5 放数据点。
-        // 圆角方环 + 实心内点替代细碎描边，缩到按钮尺寸仍能一眼认出二维码。
-        const float module = size * 0.08f;
-        const float origin_x = center.x - module * 5.5f;
-        const float origin_y = center.y - module * 5.5f;
-        const float finder_size = module * 5.0f;
-        const float finder_thickness = module * 1.15f;
-        const float finder_radius = module * 0.55f;
-        const float dot_size = module * 1.05f;
-        const float dot_radius = module * 0.22f;
-
-        constexpr int kFinderCols[] = {0, 6, 0};
-        constexpr int kFinderRows[] = {0, 0, 6};
-        for (size_t i = 0; i < 3; ++i) {
-            const ImVec2 a(origin_x + static_cast<float>(kFinderCols[i]) * module,
-                           origin_y + static_cast<float>(kFinderRows[i]) * module);
-            const ImVec2 b(a.x + finder_size, a.y + finder_size);
-            draw_list->AddRect(a, b, color, finder_radius, 0, finder_thickness);
-            const ImVec2 c(a.x + finder_size * 0.5f, a.y + finder_size * 0.5f);
-            draw_list->AddRectFilled(ImVec2(c.x - dot_size * 0.5f, c.y - dot_size * 0.5f),
-                                     ImVec2(c.x + dot_size * 0.5f, c.y + dot_size * 0.5f),
-                                     color, dot_radius);
-        }
-
-        // 右下数据区：成对色块与零散单点错开，避免变成规则棋盘。
-        constexpr const char* kDataRows[] = {
-            "##.#.",
-            "#....",
-            "..##.",
-            "#.#..",
-            ".#.##",
-        };
-        const float pixel_size = module * 1.04f;
-        for (int row = 0; row < 5; ++row) {
-            for (int col = 0; col < 5; ++col) {
-                if (kDataRows[row][col] != '#')
-                    continue;
-                const float cx = origin_x + (6.0f + static_cast<float>(col) + 0.5f) * module;
-                const float cy = origin_y + (6.0f + static_cast<float>(row) + 0.5f) * module;
-                draw_list->AddRectFilled(ImVec2(cx - pixel_size * 0.5f, cy - pixel_size * 0.5f),
-                                         ImVec2(cx + pixel_size * 0.5f, cy + pixel_size * 0.5f),
-                                         color, dot_radius);
-            }
-        }
-        break;
-    }
-    case Icon::Check: {
-        addPolyline(draw_list, {P(-0.32f, 0.02f), P(-0.08f, 0.26f), P(0.34f, -0.24f)}, color, stroke);
-        break;
-    }
-    case Icon::Alert: {
-        const float radius = 0.40f * size;
-        draw_list->AddCircle(center, radius, color, 28, std::max(1.3f, stroke * 0.85f));
-        draw_list->AddLine(P(0.0f, -0.20f), P(0.0f, 0.06f), color, stroke);
-        draw_list->AddCircleFilled(P(0.0f, 0.23f), std::max(1.1f, size * 0.055f), color);
-        break;
-    }
-    case Icon::User: {
-        draw_list->AddCircle(P(0.0f, -0.18f), size * 0.19f, color, 24, std::max(1.3f, stroke * 0.85f));
-        std::vector<ImVec2> shoulders;
-        appendPoints(shoulders, bezier(P(-0.38f, 0.42f), P(-0.36f, 0.10f), P(-0.18f, 0.08f), P(0.0f, 0.08f), 8), false);
-        appendPoints(shoulders, bezier(P(0.0f, 0.08f), P(0.18f, 0.08f), P(0.36f, 0.10f), P(0.38f, 0.42f), 8));
-        addPolyline(draw_list, shoulders, color, std::max(1.3f, stroke * 0.85f));
-        break;
-    }
-    case Icon::Type: {
-        addPolyline(draw_list, {P(-0.36f, 0.40f), P(0.0f, -0.42f), P(0.36f, 0.40f)}, color, stroke);
-        addPolyline(draw_list, {P(-0.22f, 0.12f), P(0.22f, 0.12f)}, color, stroke);
-        break;
-    }
-    case Icon::Settings: {
-        draw_list->AddCircle(center, size * 0.19f, color, 20, std::max(1.3f, stroke * 0.85f));
-        for (int i = 0; i < 8; ++i) {
-            const float angle = static_cast<float>(i) * kPi * 0.25f;
-            const ImVec2 dir(std::cos(angle), std::sin(angle));
-            draw_list->AddLine(center + dir * (size * 0.27f), center + dir * (size * 0.40f),
-                               color, std::max(1.5f, stroke));
-        }
-        break;
-    }
-    }
-    (void)half;
-}
-
 } // namespace
 
 void icon(ImDrawList* draw_list, const Fonts& fonts, Icon kind, ImVec2 center, float size, ImU32 color,
-          float stroke, float rotation)
+          float rotation)
 {
-    if (!draw_list || kind == Icon::None)
+    if (!draw_list || kind == Icon::None || !fonts.icons)
         return;
     const uint32_t codepoint = iconCodepoint(kind);
-    if (!fonts.icons || codepoint == 0) {
-        drawVectorIcon(draw_list, kind, center, size, color, stroke, rotation);
+    if (codepoint == 0)
         return;
-    }
     char utf8[4];
     drawGlyphIcon(draw_list, fonts.icons, size, center, color, encodeGlyph(codepoint, utf8), rotation);
 }
 
 void spinner(const Fonts& fonts, ImDrawList* draw_list, ImVec2 center, float radius, ImU32 color,
-             float time, float stroke)
+             float time)
 {
-    icon(draw_list, fonts, Icon::Refresh, center, radius * 2.2f, color, stroke, time * 5.0f);
+    icon(draw_list, fonts, Icon::Refresh, center, radius * 2.2f, color, time * 5.0f);
 }
 
 ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
@@ -953,9 +748,9 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     if (has_leading) {
         const ImVec2 icon_center(cursor_x + icon_size * 0.5f, center_y);
         if (spec.busy)
-            spinner(fonts, draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time), 1.9f);
+            spinner(fonts, draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time));
         else
-            icon(draw_list, fonts, spec.leading_icon, icon_center, icon_size, icon_fg, 1.8f);
+            icon(draw_list, fonts, spec.leading_icon, icon_center, icon_size, icon_fg);
         cursor_x += icon_size + (has_label || has_trailing ? icon_gap : 0.0f);
     }
 
@@ -969,9 +764,9 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     if (has_trailing) {
         const ImVec2 icon_center(cursor_x + icon_size * 0.5f, center_y);
         if (spec.busy)
-            spinner(fonts, draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time), 1.9f);
+            spinner(fonts, draw_list, icon_center, icon_size * 0.43f, icon_fg, static_cast<float>(time));
         else
-            icon(draw_list, fonts, spec.trailing_icon, icon_center, icon_size, icon_fg, 1.8f);
+            icon(draw_list, fonts, spec.trailing_icon, icon_center, icon_size, icon_fg);
         cursor_x += icon_size;
     }
 

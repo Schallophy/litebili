@@ -78,7 +78,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         } else {
             dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize),
                               ui::color::CyanSoft, 12.0f);
-            ui::icon(dl, fonts, ui::Icon::User, badge_center, 20.0f, ui::color::CyanDeep, 1.8f);
+            ui::icon(dl, fonts, ui::Icon::User, badge_center, 20.0f, ui::color::CyanDeep);
 
             title = "未登录";
             detail = "登录后同步关注与推荐";
@@ -121,7 +121,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const ImVec2 badge_center(badge0.x + kSettingsIconSize * 0.5f, center_y);
         dl->AddRectFilled(badge0, badge0 + ImVec2(kSettingsIconSize, kSettingsIconSize),
                           ui::color::PinkSoft, 12.0f);
-        ui::icon(dl, fonts, ui::Icon::Type, badge_center, 20.0f, ui::color::PinkDeep, 1.8f);
+        ui::icon(dl, fonts, ui::Icon::Type, badge_center, 20.0f, ui::color::PinkDeep);
 
         ui::ButtonSpec spec;
         spec.label = "选择字体";

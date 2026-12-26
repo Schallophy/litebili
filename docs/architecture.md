@@ -108,7 +108,7 @@ tickLogin()  （每 ~2s，单飞）
   - `loadFonts()` 将 Lucide 加载为独立的 `Fonts::icons`，不合并进正文 / 粗体字体，也不改变 `io.FontDefault`。正文字体与自定义字体逻辑不受影响。
   - `ui::icon()` 把 `ui::Icon` 枚举映射到 Lucide 名称对应的私有区码位（`sparkles`、`flame`、`refresh-cw`、`chevron-left` / `chevron-right`、`play`、`x`、`square-arrow-out-up-right`、`message-square-text`、`qr-code`、`check`、`circle-alert`、`user`、`case-sensitive`），编码为 UTF-8 后按目标像素尺寸交给 FreeType 动态栅格化。
   - `ui::spinner()` 复用 `icon()`：`rotation` 非零时，绕 `center` 旋转本次 `AddText` 新增的顶点，实现旋转刷新图标。
-  - Lucide 字体缺失或加载失败时，`ui::icon()` 回退到原自绘矢量实现 `drawVectorIcon()`，界面不会出现空图标。
+  - 界面图标只通过 Lucide 字体绘制，不再保留自绘矢量回退；字体或码位缺失时 `ui::icon()` 直接返回。
 - **Tooltip**：
   - `ButtonSpec::tooltip` 是结构化 `TooltipSpec`：`label` 主文案、`shortcut` 快捷键、`detail` 说明行、可选 `icon`。`shortcut` 用空格分隔多个键帽（如 `"⌘ ←"`），`Esc` 这类单词按键单独成一枚键帽。
   - `ui::button()` 在命中测试后向 `ui::tooltip::submit()` 提交候选；`AppImpl::update()` 每帧先 `beginFrame()`，根界面与弹窗绘制完后、Toast 之前，在 Foreground draw list 上 `draw()` 至多一个提示。不创建 ImGui 窗口，不参与命中测试，不拦截鼠标或滚动。

@@ -256,7 +256,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     const float views_w = ui::measureWidth(fonts, ui::type::Footnote, views);
     const float danmaku_x = pos.x + 14.0f + views_w + 15.0f;
     const std::string danmaku = formatCount(video.danmaku);
-    ui::icon(dl, fonts, ui::Icon::Danmaku, ImVec2(danmaku_x + 5.0f, stats_center_y), 11.0f, ui::color::Subtle, 1.5f);
+    ui::icon(dl, fonts, ui::Icon::Danmaku, ImVec2(danmaku_x + 5.0f, stats_center_y), 11.0f, ui::color::Subtle);
     ui::textMid(dl, fonts, ui::type::Footnote, danmaku_x + 14.0f, stats_center_y, ui::color::Muted, danmaku);
 
     if (state.pressed) {
@@ -311,7 +311,7 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
 
     const float cx = px + panel_w * 0.5f;
     dl->AddCircleFilled(ImVec2(cx, py + 56.0f), 27.0f, ui::color::PinkSoft);
-    ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::PinkDeep, 1.9f);
+    ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(cx, py + 56.0f), 24.0f, ui::color::PinkDeep);
 
     const std::string title = active_kind == FeedKind::Recommend ? "首页加载失败" : "热门加载失败";
     ui::textCenter(dl, fonts, ui::type::SectionTitle, ImVec2(cx, py + 108.0f), ui::color::Ink, title);

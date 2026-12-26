@@ -132,7 +132,7 @@ void drawTooltip(const ui::Fonts& fonts, ImDrawList* dl, const Candidate& candid
         float cursor_x = content_left;
         if (has_icon) {
             ui::icon(dl, fonts, spec.icon, ImVec2(cursor_x + kIconSize * 0.5f, first_center_y),
-                     kIconSize, ui::color::Cyan, 1.8f);
+                     kIconSize, ui::color::Cyan);
             cursor_x += kIconSize;
             if (has_label || has_keys)
                 cursor_x += kIconGap;
