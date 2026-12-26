@@ -38,22 +38,27 @@ std::string trimAscii(const char* value)
 void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
 {
     (void)now;
-    const float x0 = kRailWidth + 34.0f;
-    const float top = 26.0f;
-    const float available_w = std::max(0.0f, display.x - x0 - 34.0f);
-    const float panel_w = std::min(kSettingsPanelWidth, available_w);
-    const float panel_y = 112.0f;
+    // 标题与面板以主区域中线为轴对称居中；窄窗口时保留两侧安全边距。
+    constexpr float kPagePaddingX = 34.0f;
+    constexpr float kTitleTop = 26.0f;
+    constexpr float kPanelTop = 112.0f;
+    const float content_left = kRailWidth + kPagePaddingX;
+    const float content_w = std::max(0.0f, display.x - kRailWidth - kPagePaddingX * 2.0f);
+    const float panel_w = std::min(kSettingsPanelWidth, content_w);
+    const float panel_x = content_left + (content_w - panel_w) * 0.5f;
+    const float panel_y = kPanelTop;
     const float panel_h = kSettingsRowHeight * 3.0f;
+    const float title_w = ui::measureWidth(fonts, ui::type::PageTitle, "设置");
+    const float title_x = panel_x + (panel_w - title_w) * 0.5f;
 
     dl->AddRectFilled(ImVec2(kRailWidth, 0.0f), display, ui::color::Canvas);
     ui::a11y::GroupScope settings_group("settings", "设置", {kRailWidth, 0.0f, std::max(0.0f, display.x - kRailWidth), display.y});
-    ui::textMid(dl, fonts, ui::type::PageTitle, x0, top + ui::type::PageTitle.size * 0.5f + 1.0f,
+    ui::textMid(dl, fonts, ui::type::PageTitle, title_x, kTitleTop + ui::type::PageTitle.size * 0.5f + 1.0f,
                 ui::color::Ink, "设置");
-    ui::a11y::addStaticText("page_title", "设置",
-                            {x0, top, ui::measureWidth(fonts, ui::type::PageTitle, "设置"), ui::type::PageTitle.size});
+    ui::a11y::addStaticText("page_title", "设置", {title_x, kTitleTop, title_w, ui::type::PageTitle.size});
 
-    const ImVec2 p0(x0, panel_y);
-    const ImVec2 p1(x0 + panel_w, panel_y + panel_h);
+    const ImVec2 p0(panel_x, panel_y);
+    const ImVec2 p1(panel_x + panel_w, panel_y + panel_h);
     dl->AddRectFilled(p0, p1, ui::color::Surface, ui::radius::panel);
     dl->AddRect(p0, p1, ui::color::Line, ui::radius::panel, 0, ui::stroke::hairline);
 
