@@ -48,6 +48,9 @@ struct Fonts {
 
 Fonts loadFonts(const FontPreferences& preferences);
 
+// 应用与无头运行器共用的 ImGui 样式基线。
+void configureImGuiStyle();
+
 // 调色板：中性石墨深色 + 雾白 / 石墨画布 + 天青 / 桃粉两枚强调色。
 // 深色表面只用中性灰阶；天青负责导航与进度，桃粉负责账号与主操作，语义色只用于状态。
 // 颜色 token 会随浅色 / 深色主题更新，页面只引用 token，不自行判断主题。

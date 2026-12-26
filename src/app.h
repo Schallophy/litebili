@@ -5,6 +5,7 @@
 #include "ui_kit.h"
 
 #include <memory>
+#include <string>
 
 class TextureCache;
 struct AppImpl;
@@ -12,6 +13,8 @@ struct AppImpl;
 struct AppOptions {
     bool show_placeholders = false; // 视频卡片强制显示纯色占位图
     AppearanceMode appearance_mode = AppearanceMode::System;
+    std::string data_dir;           // 空为正式应用数据目录；无头模式可指向隔离目录
+    bool enable_control_server = true;
 };
 
 class App {

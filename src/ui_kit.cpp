@@ -406,6 +406,24 @@ Fonts loadFonts(const FontPreferences& preferences)
     return fonts;
 }
 
+void configureImGuiStyle()
+{
+    ImGui::StyleColorsDark();
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.WindowPadding = ImVec2(10.0f, 8.0f);
+    style.WindowRounding = 10.0f;
+    style.WindowBorderSize = 0.0f;
+    style.PopupRounding = 9.0f;
+    style.PopupBorderSize = 0.0f;
+    style.ScrollbarSize = 8.0f;
+    style.ScrollbarRounding = 4.0f;
+    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.08f, 0.105f, 0.15f, 0.98f);
+    style.Colors[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.105f, 0.15f, 0.98f);
+    style.Colors[ImGuiCol_Text] = ImVec4(0.93f, 0.95f, 0.98f, 1.0f);
+    style.Colors[ImGuiCol_ScrollbarBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+    style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.55f, 0.6f, 0.68f, 0.5f);
+}
+
 namespace detail {
 
 struct InkBounds {

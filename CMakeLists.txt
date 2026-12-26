@@ -80,6 +80,7 @@ configure_file(cmake/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
 
 add_executable(litebili MACOSX_BUNDLE
     src/main.mm
+    src/headless.mm
     src/app.cpp
     src/app_feed.cpp
     src/app_auth.cpp
@@ -112,7 +113,7 @@ target_link_libraries(litebili PRIVATE
     "-framework CoreText"
     "-framework UniformTypeIdentifiers"
 )
-foreach(source IN ITEMS src/main.mm src/texture_cache.mm src/platform_mac.mm)
+foreach(source IN ITEMS src/main.mm src/headless.mm src/texture_cache.mm src/platform_mac.mm)
     set_source_files_properties(${source} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endforeach()
 

@@ -17,7 +17,7 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
     , options(options_ref)
     , image_loader(4)
     , async_state(std::make_shared<AsyncState>())
-    , data_dir(platform::appSupportDir())
+    , data_dir(options_ref.data_dir.empty() ? platform::appSupportDir() : options_ref.data_dir)
     , font_prefs(font_prefs_ref)
     , control_server(controlSocketPath())
 {
@@ -53,7 +53,8 @@ AppImpl::AppImpl(TextureCache& textures_ref, ui::Fonts fonts_ref, FontPreference
 
     // Tooltip 的悬停延迟跟随系统偏好，不在界面里写死。
     ui::tooltip::setSystemDelayMs(platform::initialToolTipDelayMs());
-    control_server.start();
+    if (options.enable_control_server)
+        control_server.start();
 }
 
 FeedSession& AppImpl::activeSession()

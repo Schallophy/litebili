@@ -21,6 +21,7 @@
 - **设置页**：侧栏只保留内容导航与底部“设置”，外观、账号状态和字体入口收进设置页。可在设置页切换跟随系统 / 浅色 / 深色，扫码登录 / 退出登录，或修改正文字体。
 - **字体输入与切换**：当前字体家族名直接显示在设置页的输入框内，点击后输入即可筛选本机字体；候选列表支持鼠标点击、滚轮 / 触控板滚动、方向键与 Enter。选择后自动匹配家族内的常规与粗体字重，单字重由 FreeType 合成粗体；自定义字体缺少的中文字形自动用苹方补齐，设置保存在本机并在下次启动时恢复。所有正文字体统一使用 0.8em 上行 / 0.2em 下行的纵向度量，自绘文字再按实际墨迹外框的光学中心定位，切换字体时基线与墨迹中心不再上下漂移，只改变字宽和字形轮廓。
 - **辅助功能与自动化**：自绘界面逐帧同步到 macOS Accessibility 树，提供 `AXGroup` / `AXButton` / `AXTextField` / `AXStaticText` / `AXLink` 节点、稳定的 `AXIdentifier`、标签、值与屏幕坐标；VoiceOver 与 CUA 可以用角色 + 标题定位，并通过 `AXPress` / `AXSetValue` 操作真实控件。
+- **无头渲染与交互回放**：`--headless` 用离屏 Metal 纹理渲染同一套界面与业务逻辑，不创建窗口、不抢前台，可把截图保存为 PNG 并导出 Accessibility JSON 快照；支持按视口坐标注入真实鼠标按下 / 松开、移动、滚轮、字符输入和按键，也可按语义 ID 触发 `AXPress` / `AXSetValue`。默认使用结束后即删除的临时数据目录，不会污染正式登录、主题或字体设置。
 
 应用内播放、搜索、动态、收藏、评论、私信等不在第一版范围内。
 
@@ -105,6 +106,7 @@ src/
   storage.*                会话序列化与本地文件
   format.* / model.h       格式化与数据模型
   main.mm                  原生 AppKit + Metal 窗口、输入与渲染循环
+  headless.h / headless.mm 离屏 Metal 无头渲染、PNG 截图、输入注入与脚本回放
 assets/                    AppIcon.icon / Assets.car / AppIcon.icns、双主题透明 BrandMark、Lucide 图标字体与许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
@@ -146,6 +148,34 @@ python3 scripts/generate_icon.py
 - 开启时视频卡片只显示纯色占位图并停止请求封面；关闭后当前可见卡片会立即开始加载封面。
 - 切换后应用内会弹出“占位图模式：开 / 关”的 Toast。
 - 控制通道为 `/tmp/litebili-<uid>.sock`，权限 `0600`，只接受占位图切换命令；未运行时执行会提示“未找到运行中的实例”。
+
+## 无头渲染与交互回放
+
+不需要窗口或前台焦点，适合自动化冒烟、截图对比与验证点击结果：
+
+```sh
+BIN=./build/litebili.app/Contents/MacOS/litebili
+
+# 隔离目录 + 深色主题，等首批加载后保存首页截图和语义快照
+$BIN --headless --theme dark --placeholders --wait 1200 \
+  --screenshot /tmp/litebili-home.png --ax /tmp/litebili-home.json
+
+# 按坐标点击侧栏“设置”，再用语义动作改字体并截图
+$BIN --headless --theme dark --placeholders --actions "
+  click 106 692; wait 150; screenshot /tmp/litebili-settings.png
+  set font_family_input Songti SC; wait 150; screenshot /tmp/litebili-fonts.png
+  press font_family_option_0; wait 600; screenshot /tmp/litebili-songti.png
+"
+
+# 脚本从 stdin 读取；--scale 2 输出 Retina 物理像素
+printf 'press nav_settings\nwait 80\npress theme_light\nwait 120\nscreenshot /tmp/litebili-light.png\n' |
+  $BIN --headless --theme dark --scale 2 --script -
+```
+
+- 坐标是逻辑视口点（左上原点），`--size` 可改视口；`click` 依次泵送移动、按下、松开帧，`wheel` 注入 `io.AddMouseWheelEvent`。
+- `press ID` / `set ID VALUE` 复用 Accessibility 的排队通道，ID 与 `--ax` JSON 中一致（如 `nav_settings`、`theme_light`、`font_family_input`、`font_family_option_0`）。
+- `--data-dir PATH` 可复用或保留状态；不指定时自动创建临时目录并在退出时删除。`--placeholders` 不下载封面；推荐 / 热门文字仍来自真实网络请求。
+- `--actions` 用分号或换行分隔；`--script -` 从 stdin 读取，`#` 开头为注释。完整命令见 `$BIN --headless --help`。
 
 ## 本地检查开关
 

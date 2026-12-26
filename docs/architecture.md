@@ -23,6 +23,15 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 - CLI 客户端（同一二进制的 `--ctl` 模式）不初始化窗口，连接该套接字后退出；应用退出时停止监听线程并移除套接字文件。
 - 若已有实例在监听，新实例不抢占套接字；套接字残留但无人监听时会在启动时清理。
 
+## 无头渲染与交互回放
+
+- `main()` 在进入 `[NSApplication run]` 之前识别 `--headless`，调用 `headless.mm`。进程只把 `NSApplication` 设为 `Prohibited` 以复用 CoreText / 外观查询，不创建 `NSWindow`、`LiteBiliView` 或 `ImGui_ImplOSX`，也没有 60Hz 前台 timer。
+- **离屏渲染**：使用 `MTLCreateSystemDefaultDevice()` + `MTLCommandQueue`，创建 `width*scale × height*scale` 的 BGRA8 `MTLTexture` 作为 render pass color attachment。每帧只初始化 `ImGui_ImplMetal_NewFrame(renderPass)`；平台输入由运行器手动写入 `ImGuiIO`：`DisplaySize`、`DisplayFramebufferScale`、按真实帧间隔计算的 `DeltaTime`、`AddMousePosEvent` / `AddMouseButtonEvent` / `AddMouseWheelEvent` / `AddInputCharactersUTF8` / `AddKeyEvent`。Release 构建下的渲染、字体热重载、业务状态与正常窗口完全共用 `App::update()`，不维护第二套界面。
+- **截图**：每帧提交命令缓冲并 `waitUntilCompleted`。`screenshot PATH` 从离屏纹理读取 BGRA，交换为 RGBA 后经 `CGImage` + ImageIO 写 PNG；`--scale 2` 会输出两倍物理像素。`ax PATH` 直接序列化 `ui::a11y::nodes()` 的 role / id / parent / label / value / selected / frame，便于脚本断言，不依赖 WindowServer 的 AX 树。
+- **动作模型**：`click X Y` 先在 60Hz 泵帧中移动到目标并 hover，再保持坐标注入鼠标按下帧与松开帧，使 `InvisibleButton` 按正常 release 语义产生 `pressed`；`move` / `wheel` / `key` / `type` 同样通过 ImGui 事件队列。`wait MS` 以真实时间睡眠并持续泵帧，网络抓取、封面解码、二维码轮询与 Toast 计时才能推进。
+- **语义动作**：`press ID` / `set ID VALUE` 直接写入 `ui::a11y` 的待处理队列，下一帧由真实 `hitButton` / `ui::button` / 字体 `InputText` 消费；`font_family_option_*` 只在候选浮层实际打开时存在，因此脚本需先 `set font_family_input ...` 再 `press` 候选。`set` 仅支持当前登记的字体输入框，不等同于完整 IME；`type` 通过 `AddInputCharactersUTF8` 输入已提交的 UTF-8 文本。
+- **状态隔离**：`AppOptions.data_dir` 为空时仍用正式 `~/Library/Application Support/litebili`；无头默认走 `mkdtemp` 临时目录并在进程内清理，主题、字体偏好与 `--screenshot` 都不会污染正式状态。无头实例 `enable_control_server=false`，不会抢正常实例的 Unix socket。`--data-dir` 可指向持久测试目录以保留改动。IMGUI 样式基线由 `ui::configureImGuiStyle()` 与窗口版共用，防止无头截图与真机排版漂移。
+
 ## 窗口与渲染后端
 
 - 平台层直接使用原生 **AppKit / Cocoa**，渲染层使用 **Metal**；不依赖 GLFW / SDL 等额外窗口库。`imgui_impl_osx` 负责鼠标、键盘、光标与剪贴板输入，`imgui_impl_metal` 负责 ImGui 顶点与纹理绘制。

@@ -5,6 +5,7 @@
 #include "app.h"
 #include "accessibility.h"
 #include "control.h"
+#include "headless.h"
 #include "imgui.h"
 #include "imgui_impl_metal.h"
 #include "imgui_impl_osx.h"
@@ -83,24 +84,6 @@
 @end
 
 namespace {
-
-void configureImGuiStyle()
-{
-    ImGui::StyleColorsDark();
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowPadding = ImVec2(10.0f, 8.0f);
-    style.WindowRounding = 10.0f;
-    style.WindowBorderSize = 0.0f;
-    style.PopupRounding = 9.0f;
-    style.PopupBorderSize = 0.0f;
-    style.ScrollbarSize = 8.0f;
-    style.ScrollbarRounding = 4.0f;
-    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.08f, 0.105f, 0.15f, 0.98f);
-    style.Colors[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.105f, 0.15f, 0.98f);
-    style.Colors[ImGuiCol_Text] = ImVec4(0.93f, 0.95f, 0.98f, 1.0f);
-    style.Colors[ImGuiCol_ScrollbarBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
-    style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.55f, 0.6f, 0.68f, 0.5f);
-}
 
 void printControlUsage()
 {
@@ -493,7 +476,7 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
-    configureImGuiStyle();
+    ui::configureImGuiStyle();
 
     if (!ImGui_ImplMetal_Init(device)) {
         std::fprintf(stderr, "LiteBili: failed to initialize the Metal renderer\n");
@@ -700,6 +683,8 @@ int main(int argc, char** argv)
     if (argc > 1) {
         if (std::string(argv[1]) == "--ctl")
             return runControlCli(argc, argv);
+        if (std::string(argv[1]) == "--headless")
+            return runHeadless(argc, argv);
         std::fprintf(stderr, "litebili: 未知参数 %s\n", argv[1]);
         printControlUsage();
         return 2;
