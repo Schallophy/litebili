@@ -2,6 +2,7 @@
 #include "batch_feed.h"
 #include "bilibili.h"
 #include "font_catalog.h"
+#include "font_metrics.h"
 #include "font_prefs.h"
 #include "format.h"
 #include "storage.h"
@@ -706,6 +707,32 @@ void testFontCatalog()
 bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
 bool nearSeconds(double a, double b) { return std::fabs(a - b) < 1e-9; }
 
+void testFontMetrics()
+{
+    using namespace font_metrics;
+    CHECK(kAscentRatio == 0.8f);
+    CHECK(kDescentRatio == 0.2f);
+    CHECK(ascent(16.0f) == 13.0f);
+    CHECK(descent(16.0f) == -3.0f);
+    CHECK(ascent(19.0f) == 15.0f);
+    CHECK(descent(19.0f) == -4.0f);
+    CHECK(ascent(42.0f) == 34.0f);
+    CHECK(descent(42.0f) == -8.0f);
+    CHECK(ascent(18.0f, 2.0f) == 14.5f);
+    CHECK(descent(18.0f, 2.0f) == -3.5f);
+
+    // 整数字号在任意像素密度下都恰好填满一个 em，且与具体字体无关。
+    for (int size = 12; size <= 48; ++size) {
+        for (float density : {1.0f, 2.0f}) {
+            const float asc = ascent(static_cast<float>(size), density);
+            const float desc = descent(static_cast<float>(size), density);
+            CHECK(std::abs(asc - static_cast<float>(size) * kAscentRatio) <= 0.5f / density + 1e-5f);
+            CHECK(std::abs(desc + static_cast<float>(size) * kDescentRatio) <= 0.5f / density + 1e-5f);
+            CHECK(std::abs((asc - desc) - static_cast<float>(size)) < 1e-5f);
+        }
+    }
+}
+
 void testTooltipLogic()
 {
     using namespace tooltip_logic;
@@ -915,6 +942,7 @@ int main()
         {"session serialization", testSessionSerialization},
         {"font preferences", testFontPreferences},
         {"font catalog", testFontCatalog},
+        {"font metrics", testFontMetrics},
         {"appearance preferences", testAppearancePreferences},
         {"tooltip placement and timing", testTooltipLogic},
     };

@@ -97,6 +97,8 @@ tickLogin()  （每 ~2s，单飞）
 - **栅格化**：ImGui 通过 `IMGUI_ENABLE_FREETYPE` 使用 FreeType 加载器（`third_party/imgui/misc/freetype`）。ImGui 1.92+ 的动态字体按需栅格化字形，并按 framebuffer scale 适配 Retina。
 - **默认字体**：通过 CoreText 按字体名定位系统 `PingFang SC`，使用 Regular / Semibold 两个字重；不依赖固定 AssetsV2 路径。若系统缺少苹方，加载器退回冬青黑体，保证界面可用。
 - **语义光学字号**：页面只使用 `ui::type::*` token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
+- **跨字体基线归一化**：FreeType 原始 `baked->Ascent` / `Descent` 取自各字体自己的 ascender / descender，同样字号下不同字体的基线位置不同，换字体会让整行文字上下漂移。`font_metrics.h` 把一份 em 固定拆成 `0.8em` 上行高度与 `0.2em` 下行高度；`ui_kit.cpp` 的 `normalizedTextFontLoader()` 复制 FreeType 的 `ImFontLoader`，只接管 `FontBakedInit`：先让原加载器完成字体实例化，再对非合并的正文源按 `baked->Size` 与栅格密度重写 `Ascent` / `Descent`。`makeConfig()` 把这个 loader 只挂到正文 / 粗体 / 缺字兜底 / 符号源上；合并源沿用主字体的 `Ascent`，因此同一个 `ImFont` 里的主字体与兜底字形共享基线。Lucide 图标与内置矢量兜底保留原生度量。这个统一基线覆盖 ImGui 原生控件（例如 `InputText`）以及按绝对坐标绘制的文本。
+- **墨迹光学居中**：只统一基线还不够——同样 em 下，不同字体的实际字形高度和上下伸部差别很大（例如宋体、冬青黑体与苹方的汉字字面高度不同），若按布局框居中，会看到文字“墨迹”随字体上下移动。`detail::inkBounds()` 按实际渲染路径遍历 UTF-8 文本与 advance，读取 `ImFontBaked` 中已加载（含合并兜底）的可见字形位图外框并求并集；`detail::textMid()` 与公开的 `ui::textCenter()` 用这个外框的实际中心定位，使同一字符串在不同字体下墨迹中心固定，只改变外框的宽高。Lucide 图标仍走 `detail::textCenter()` 的布局框居中，不参与文字光学对齐；页面标题改走 `ui::textMid()`。归因边界：字宽、字面高度、衬线伸出是字体本身的设计，不会被抹平；左对齐文本以传入的 `x` 为原点，字形 bearing 与后续 advance 仍随字体变化。
 - **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
 - **字体选择与输入**：
   - 设置页字体行左侧只显示“字体”标题；当前家族名（`Fonts::family_label`，纯家族名如 `PingFang SC`）显示在右侧 `InputText` 中，不再在左侧重复显示。未聚焦时输入框回显当前家族；点击聚焦后全选文本，未修改时列出全部候选，开始输入后按大小写不敏感的包含关系过滤。
@@ -107,7 +109,7 @@ tickLogin()  （每 ~2s，单飞）
 - **内存占用**：Metal 层使用两个 drawable；默认苹方共享一份映射后，首页加载完成的 `phys_footprint` 约 100 MB（此前每个字重各读一份 75 MB 的 PingFang.ttc，常驻约 270 MB）。
 - **配色与主题**：`ui::color` 是唯一调色板，token 随主题动态更新；`theme.cpp` 保存浅色 / 深色两套色值，页面和控件只引用 token。所有深色表面都是中性石墨灰，不混入蓝绿色相；天青（`#0EA5E9`）用于导航与进度，桃粉（`#FF7A9E`，与 AppIcon 切角一致）用于账号与主操作。浅色主题为浅石墨侧栏 + 雾白画布 + 白卡片 + 深墨字；深色主题为深石墨侧栏 + 石墨画布 / 抬升面板 + 浅色文字，主要按钮在深色下改用天青强调。侧栏使用独立的 `Sidebar*` token 随主题变化，登录弹窗等固定深色面板继续使用 `Rail*` / `Modal*`。错误状态使用独立语义红；按钮 hover / pressed / disabled、骨架屏、占位、遮罩、Toast、Tooltip 都由主题 token 驱动。登录弹窗左半边使用固定的 `Paper*` 浅色 token，深色模式下二维码仍保持白底黑码可扫。
 - **外观模式**：`AppearanceMode { System, Light, Dark }` 保存在 `~/Library/Application Support/litebili/appearance.json`（`appearance_prefs.*`，目录 `0700`、文件 `0600`）。启动时在创建窗口前读取并调用 `platform::applyApplicationAppearance()`：Light / Dark 设置 `NSApp.appearance` 为 Aqua / DarkAqua，System 置空跟随 `effectiveAppearance`。`AppImpl::setAppearanceMode()` 立即切换并保存；System 模式下 `update()` 每帧检查系统实际外观，macOS 自动切换深浅色时界面同步刷新。设置页首行提供「跟随系统 / 浅色 / 深色」分段选择。
-- **UI 组件**：`ui::textMid()` / `ui::textCenter()` 用实测字形框定位；`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
+- **UI 组件**：`ui::textMid()` 以墨迹外框的垂直中心定位，`ui::textCenter()` 以墨迹外框的水平和垂直中心定位；`ui::measure()` 仍返回 advance 布局框，供宽度测量、省略与换行使用。`ui::button()` 统一处理图标、文字、spinner、内边距、禁用、悬停、按下和提示。页面只传 `ButtonSpec`，不手写按钮内部的坐标。界面不绘制键盘焦点边框；控件仍保留 ImGui 的 focused 状态，供键盘导航时的 Tooltip 使用。
 - **图标**：界面图标来自随包的 Lucide 字体 `assets/fonts/lucide/lucide.woff2`（`lucide-static@1.96.0`，ISC，许可证在 `assets/fonts/lucide/LICENSE`）。CMake 把字体与许可证拷进应用包 `Contents/Resources/`，`platform::resourcePath()` 定位，`FontFile` 以只读 `mmap` 打开。
   - `loadFonts()` 将 Lucide 加载为独立的 `Fonts::icons`，不合并进正文 / 粗体字体，也不改变 `io.FontDefault`。正文字体与自定义字体逻辑不受影响。
   - `ui::icon()` 把 `ui::Icon` 枚举映射到 Lucide 名称对应的私有区码位（`sparkles`、`flame`、`refresh-cw`、`chevron-left` / `chevron-right`、`play`、`x`、`square-arrow-out-up-right`、`message-square-text`、`qr-code`、`check`、`circle-alert`、`user`、`case-sensitive`），编码为 UTF-8 后按目标像素尺寸交给 FreeType 动态栅格化。
@@ -143,6 +145,6 @@ tickLogin()  （每 ~2s，单飞）
 - WBI：混淆表、参数过滤、URL 编码、签名、推荐两段子请求的游标与首轮 / 重试 / 换一批 / 预载场景。
 - B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
-- 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定。
+- 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定；`font_metrics.h` 的 0.8em / 0.2em 归一化在 1× / 2× 密度下按最近像素取整并合计为 1em。墨迹外框居中依赖运行时的 ImGui 字体图集，由应用构建与字体切换流程覆盖，不在无 UI 的核心单测里重复实现。
 - 外观：`system / light / dark` 序列化往返、非法版本 / 模式回退；本地文件读写与缺失时默认跟随系统。
 - Tooltip：系统延迟换算与缺失回退、键盘焦点延迟上限；上 / 下翻转与四边钳制；悬停满延迟显示、4px 静止阈值、移动 / 切换重计时、80ms 离开宽限、键盘焦点与鼠标接管、按下取消。

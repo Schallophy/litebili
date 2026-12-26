@@ -45,7 +45,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
     const float panel_h = kSettingsRowHeight * 3.0f;
 
     dl->AddRectFilled(ImVec2(kRailWidth, 0.0f), display, ui::color::Canvas);
-    ui::text(dl, fonts, ui::type::PageTitle, ImVec2(x0, top), ui::color::Ink, "设置");
+    ui::textMid(dl, fonts, ui::type::PageTitle, x0, top + ui::type::PageTitle.size * 0.5f + 1.0f,
+                ui::color::Ink, "设置");
 
     const ImVec2 p0(x0, panel_y);
     const ImVec2 p1(x0 + panel_w, panel_y + panel_h);

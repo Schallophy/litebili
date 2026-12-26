@@ -28,7 +28,8 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
 
     // 标题与日期
     const char* title = active_kind == FeedKind::Recommend ? "首页" : "热门";
-    ui::text(dl, fonts, ui::type::PageTitle, ImVec2(x0, top), ui::color::Ink, title);
+    ui::textMid(dl, fonts, ui::type::PageTitle, x0, top + ui::type::PageTitle.size * 0.5f + 1.0f,
+                ui::color::Ink, title);
     const std::string date = formatDateLabel(std::time(nullptr));
     const float date_w = ui::measureWidth(fonts, ui::type::BodySmall, date);
     ui::textMid(dl, fonts, ui::type::BodySmall, x1 - date_w, top + 20.0f, ui::color::Muted, date);

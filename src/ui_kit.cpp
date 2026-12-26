@@ -1,6 +1,8 @@
 #include "ui_kit.h"
 #include "font_catalog.h"
+#include "font_metrics.h"
 #include "imgui_freetype.h"
+#include "imgui_internal.h"
 #include "platform.h"
 #include "tooltip.h"
 
@@ -18,13 +20,41 @@ namespace ui {
 
 namespace {
 
+// FreeType 默认把每个字体自己的 ascender 当作基线位置，所以换字体时同一段文字会上下跳。
+// 这里只包一层 FontBakedInit：仍由 FreeType 创建和栅格化字体，但在加载任何字形前，
+// 把正文源的纵向度量改成统一的 0.8em / 0.2em。合并进同一 ImFont 的 CJK 兜底和符号
+// 源沿用主字体的 baked->Ascent，自然一起落在同一基线上。
+bool normalizedFontBakedInit(ImFontAtlas* atlas, ImFontConfig* src, ImFontBaked* baked, void* loader_data)
+{
+    const ImFontLoader* base = ImGuiFreeType::GetFontLoader();
+    if (!base->FontBakedInit || !base->FontBakedInit(atlas, src, baked, loader_data))
+        return false;
+    if (!src->MergeMode) {
+        const float density = std::max(1.0f, src->RasterizerDensity * baked->RasterizerDensity);
+        baked->Ascent = font_metrics::ascent(baked->Size, density);
+        baked->Descent = font_metrics::descent(baked->Size, density);
+    }
+    return true;
+}
+
+const ImFontLoader* normalizedTextFontLoader()
+{
+    static const ImFontLoader loader = [] {
+        ImFontLoader copy = *ImGuiFreeType::GetFontLoader();
+        copy.Name = "FreeType (normalized vertical metrics)";
+        copy.FontBakedInit = &normalizedFontBakedInit;
+        return copy;
+    }();
+    return &loader;
+}
+
 struct Codepoint {
     uint32_t value = 0;
     size_t offset = 0;
     size_t length = 0;
 };
 
-size_t decodeOne(const std::string& text, size_t offset, uint32_t& cp)
+size_t decodeOne(std::string_view text, size_t offset, uint32_t& cp)
 {
     const auto b0 = static_cast<unsigned char>(text[offset]);
     if (b0 < 0x80) {
@@ -197,12 +227,14 @@ Fonts loadFonts(const FontPreferences& preferences)
         return file;
     };
 
-    auto makeConfig = [](int face, bool synthetic_bold) {
+    auto makeConfig = [](int face, bool synthetic_bold, bool normalize_metrics = true) {
         ImFontConfig config;
         config.FontNo = static_cast<ImU32>(std::max(face, 0));
         config.FontDataOwnedByAtlas = false;
         if (synthetic_bold)
             config.FontLoaderFlags |= ImGuiFreeTypeLoaderFlags_Bold;
+        if (normalize_metrics)
+            config.FontLoader = normalizedTextFontLoader();
         return config;
     };
 
@@ -287,7 +319,8 @@ Fonts loadFonts(const FontPreferences& preferences)
         const std::string icon_path = platform::resourcePath("lucide.woff2");
         const std::shared_ptr<const FontFile> icon_file = openFontFile(icon_path);
         if (icon_file) {
-            ImFontConfig config = makeConfig(0, false);
+            // 图标按自身字形框居中，不参与正文的基线归一化。
+            ImFontConfig config = makeConfig(0, false, false);
             icon_font = io.Fonts->AddFontFromMemoryTTF(const_cast<unsigned char*>(icon_file->data()),
                                                        static_cast<int>(icon_file->size()), 16.0f, &config);
         }
@@ -374,6 +407,62 @@ Fonts loadFonts(const FontPreferences& preferences)
 
 namespace detail {
 
+struct InkBounds {
+    float min_x = 0.0f;
+    float min_y = 0.0f;
+    float max_x = 0.0f;
+    float max_y = 0.0f;
+    bool valid = false;
+};
+
+// 取这段文字真正会画出的字形位图外框（而不是 ImGui 的 advance 布局框）。
+// 同一字符串在不同字体下的外框高度不同，但中心可用来做稳定的视觉对齐。
+InkBounds inkBounds(ImFont* font, float size, std::string_view value)
+{
+    InkBounds bounds;
+    if (!font || value.empty())
+        return bounds;
+    const float pixel_size = std::round(size);
+    ImFontBaked* baked = font->GetFontBaked(pixel_size);
+    if (!baked || baked->Size <= 0.0f)
+        return bounds;
+    const float scale = pixel_size / baked->Size;
+    float pen_x = 0.0f;
+    float pen_y = 0.0f;
+    size_t offset = 0;
+    while (offset < value.size()) {
+        uint32_t cp = 0;
+        const size_t length = decodeOne(value, offset, cp);
+        offset += length;
+        if (cp == '\n') {
+            pen_x = 0.0f;
+            pen_y += pixel_size;
+            continue;
+        }
+        if (cp == '\r' || cp < 0x20)
+            continue;
+        const ImFontGlyph* glyph = baked->FindGlyph(static_cast<ImWchar>(cp));
+        if (!glyph)
+            continue;
+        if (glyph->Visible) {
+            const float x0 = pen_x + glyph->X0 * scale;
+            const float x1 = pen_x + glyph->X1 * scale;
+            const float y0 = pen_y + glyph->Y0 * scale;
+            const float y1 = pen_y + glyph->Y1 * scale;
+            if (!bounds.valid) {
+                bounds = {x0, y0, x1, y1, true};
+            } else {
+                bounds.min_x = std::min(bounds.min_x, x0);
+                bounds.min_y = std::min(bounds.min_y, y0);
+                bounds.max_x = std::max(bounds.max_x, x1);
+                bounds.max_y = std::max(bounds.max_y, y1);
+            }
+        }
+        pen_x += glyph->AdvanceX * scale;
+    }
+    return bounds;
+}
+
 void text(ImDrawList* draw_list, ImFont* font, float size, ImVec2 pos, ImU32 color,
           std::string_view value)
 {
@@ -402,16 +491,37 @@ float measureWidth(ImFont* font, float size, std::string_view value)
 void textMid(ImDrawList* draw_list, ImFont* font, float size, float x, float center_y,
              ImU32 color, std::string_view value)
 {
+    const InkBounds ink = inkBounds(font, size, value);
+    if (ink.valid) {
+        // 按实际墨迹的垂直中心对齐，换字体时只改变墨迹高度，不改变它停留的位置。
+        // 目标线比几何中心高半像素，沿用原有 textMid 的视觉校准。
+        const float origin_y = std::round(center_y - 0.5f - (ink.min_y + ink.max_y) * 0.5f);
+        text(draw_list, font, size, ImVec2(x, origin_y), color, value);
+        return;
+    }
     const ImVec2 box = measure(font, size, value);
-    // 实测字框居中后再上移半个像素，抵消字形的下伸部，让视觉重心落在中线上。
     text(draw_list, font, size, ImVec2(x, center_y - box.y * 0.5f - 0.5f), color, value);
 }
 
 void textCenter(ImDrawList* draw_list, ImFont* font, float size, ImVec2 center,
                 ImU32 color, std::string_view value)
 {
+    // 图标仍按字体自身的布局框居中；正文字体走 textInkCenter。
     const ImVec2 box = measure(font, size, value);
     text(draw_list, font, size, ImVec2(center.x - box.x * 0.5f, center.y - box.y * 0.5f - 0.5f), color, value);
+}
+
+void textInkCenter(ImDrawList* draw_list, ImFont* font, float size, ImVec2 center,
+                   ImU32 color, std::string_view value)
+{
+    const InkBounds ink = inkBounds(font, size, value);
+    if (ink.valid) {
+        const float origin_x = std::round(center.x - (ink.min_x + ink.max_x) * 0.5f);
+        const float origin_y = std::round(center.y - 0.5f - (ink.min_y + ink.max_y) * 0.5f);
+        text(draw_list, font, size, ImVec2(origin_x, origin_y), color, value);
+        return;
+    }
+    textCenter(draw_list, font, size, center, color, value);
 }
 
 void utf8PopBack(std::string& value)
@@ -550,7 +660,7 @@ void textMid(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style, 
 void textCenter(ImDrawList* draw_list, const Fonts& fonts, const TypeStyle& style,
                 ImVec2 center, ImU32 color, std::string_view value)
 {
-    detail::textCenter(draw_list, fontForWeight(fonts, style.weight), style.size, center, color, value);
+    detail::textInkCenter(draw_list, fontForWeight(fonts, style.weight), style.size, center, color, value);
 }
 
 std::string ellipsize(const Fonts& fonts, const TypeStyle& style, const std::string& value,
