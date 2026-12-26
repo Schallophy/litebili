@@ -5,9 +5,10 @@
 ```text
 main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
   └─ App / AppImpl
-       ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp / app_fonts.cpp
-       ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp / app_ui_fonts.cpp
+       ├─ 控制器：app.cpp / app_feed.cpp / app_auth.cpp / app_fonts.cpp / app_playback.cpp
+       ├─ 绘制：app_ui_home.cpp / app_ui_chrome.cpp / app_ui_login.cpp / app_ui_fonts.cpp / app_ui_settings.cpp / app_ui_playback.cpp
        ├─ ui_kit：设计语言 token + 字体 / 文字 / 图标 / Button / Navigation / Segmented / TextField / Popup / Badge / Toast
+       ├─ MediaPlayer → AVPlayer + AVPlayerLayer（覆盖在 Metal 舞台上的原生子视图）
        ├─ ImageLoader → httpGet → ImageIO 解码 → TextureCache（Metal）
        └─ litebili_core：BatchFeed / Bilibili 协议 / HTTP / 会话存储 / 字体枚举与偏好
 ```
@@ -38,7 +39,7 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 - `main.mm` 的 `LiteBiliAppDelegate` 创建 `NSWindow` 与自定义 `LiteBiliView`。视图的 backing layer 是 `CAMetalLayer`，`layer.delegate = view`；`NSApplication` 主 run loop 驱动事件，`NSTimer` 以 60Hz（Common Modes 与 Event Tracking Mode）驱动普通帧。
 - **实时缩放**：`LiteBiliView` 的 `displayLayer:` 在 AppKit 的 Core Animation 事务中被调用。此时 `window.inLiveResize` 为真，`CAMetalLayer.presentsWithTransaction = YES`；命令缓冲先 `commit`、`waitUntilScheduled`，再直接 `[drawable present]`，让新尺寸的帧和窗口边界在同一事务呈现。timer 在 live resize 期间不提交帧，避免异步帧造成拉伸或裁切。
 - 每帧从 `[view convertRectToBacking:view.bounds]` 取得实际像素尺寸更新 `drawableSize`；ImGui 的布局尺寸由 `view.bounds` 的点数决定，侧栏宽度和图标比例不随窗口缩放变化。`contentsGravity = kCAGravityTopLeft` 仅作为极端掉帧时的防拉伸保护。
-- 启动时加载字体与 ImGui 后端，创建 `TextureCache` 与 `App`。`applicationShouldTerminateAfterLastWindowClosed:` 返回 `NO`：`⌘W`、`performClose:` 与红色关闭按钮只关闭窗口并停掉 timer，进程和 `App` 继续留在 Dock；`applicationShouldHandleReopen:hasVisibleWindows:` 在 Dock 图标被点击时重新 order front 同一窗口并恢复 timer。只有菜单 `⌘Q` 等真正终止时才走 `applicationWillTerminate:`，停止 timer 并调用 `shutdownApplication()` 释放 `App` / `TextureCache`、移除控制套接字并关闭 ImGui 后端；`[NSApp run]` 返回后再做幂等清理。
+- 启动时加载字体与 ImGui 后端，创建 `TextureCache` 与 `App`。`applicationShouldTerminateAfterLastWindowClosed:` 返回 `NO`：`⌘W`、`performClose:` 与红色关闭按钮只关闭窗口并停掉 timer，进程和 `App` 继续留在 Dock；关闭前若播放页正在播放，`windowWillClose:` 调用 `App::pausePlaybackForWindowClose()` 暂停 AVPlayer，避免窗口已关但只剩后台声音；`applicationShouldHandleReopen:hasVisibleWindows:` 在 Dock 图标被点击时重新 order front 同一窗口并恢复 timer。只有菜单 `⌘Q` 等真正终止时才走 `applicationWillTerminate:`，停止 timer 并调用 `shutdownApplication()` 释放 `App` / `TextureCache`、移除控制套接字并关闭 ImGui 后端；`[NSApp run]` 返回后再做幂等清理。
 - 透明标题栏被全尺寸内容视图覆盖，顶部 28pt 由 `LiteBiliView mouseDown:` 接管：双击时读取 `AppleActionOnDoubleClick`，`Minimize` 调 `performMiniaturize:`，`None` 忽略，其余按系统默认调用 `performZoom:` 在标准窗口与当前尺寸间切换。主菜单“文件 → 关闭窗口”绑定 `performClose:` 与 `⌘W`。
 - **非活动窗口悬停与首次点击**：`LiteBiliView acceptsFirstMouse:` 返回 `YES`，其他应用处于前台时，首次点击本窗口既完成激活也直接送入 ImGui 命中。由于失焦后 AppKit 不再向本窗口投递 `mouseMoved`，`syncNativePointer()` 每帧从 `[NSEvent mouseLocation]` 读取真实指针，并用 `+[NSWindow windowNumberAtPoint:belowWindowWithWindowNumber:]` 确认本窗口确实位于指针最上层，再把视口坐标喂给 `io.AddMousePosEvent`；指针离开或被其他窗口遮挡时送入视口外。`hitButton()` 的 hover 不再被 `io.AppFocusLost` 屏蔽，因此失焦状态下指针移入可点击区域会立即出现悬停样式与手型光标，单击即可交互。失焦帧仍由 ImGui 清除键盘与按下状态，避免按键粘滞。
 - 窗口最小化、隐藏或完全被遮挡时 `canRender()` 返回 false，不调用 `nextDrawable`；timer 仍只做一次轻量检查。后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
@@ -60,6 +61,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 | 二维码生成 | `std::thread` | `qr_generate_results` |
 | 二维码轮询（确认后顺带请求 `nav`） | `std::thread` | `qr_poll_results` |
 | 启动时会话校验 | `std::thread` | `nav_results` |
+| 播放地址解析（`view` → `playurl`） | `std::thread`，每次打开 / 重试一个 | `playback_results` |
 | 封面 / 头像下载与解码 | `ImageLoader` 固定 4 线程 | `ImageLoader::tryPop()` |
 
 后台线程只通过 `std::shared_ptr<AsyncState>` 回传结果；退出时不需要等待在途的 HTTP 请求。`ImageLoader` 由 `AppImpl` 持有，析构时设置取消标志并唤醒 libcurl 的进度回调，工作线程可以立即退出。
@@ -73,7 +75,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 
 - `BatchFeed` 维护连续视频队列与当前窗口起点；每批窗口固定 8 个（4 列 × 2 行），接口返回的尾巴可以不足 8 个。
 - 页面在 `drawMain()` 里计算标题、批次导航条、视频网格的位置；`drawGrid()` 只按槽位 0..7 绘制 `itemInCurrentBatch(slot)`。
-- 卡片没有独立 ImGui 子窗口，也没有覆盖整张卡片的命中项：在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据，再为封面、每个实际标题行、作者名分别注册互不重叠的命中区域。标题每行热区宽 = 该行 `measureWidth(CardTitle, line)`；基础纵向范围是以行中心为轴的 `CardTitle.size`，多行时把行距空隙 `line_height - size` 平分给上下相邻两行，上一行向下延伸、下一行向上延伸到中线相接；首行上方、末行下方和单行标题不延伸。单行标题没有第二行热区，换行的较短第二行只有文字宽度可点。封面（含推荐理由 / 时长角标）与任一标题行都调用 `platform::openUrl(watchUrl(video))` 打开视频页；作者名仅在 B 站 `owner.mid` 有效时调用 `authorSpaceUrl(video)` 打开 `https://space.bilibili.com/<mid>`。播放量、弹幕、标题第二行留白、行间空白与卡片边缘均无命中效果。卡片不做悬停底色变化，只在可点击区域使用手型光标。
+- 卡片没有独立 ImGui 子窗口，也没有覆盖整张卡片的命中项：在窗口 draw list 上画封面、角标、标题、UP 主与播放/弹幕数据，再为封面、每个实际标题行、作者名分别注册互不重叠的命中区域。标题每行热区宽 = 该行 `measureWidth(CardTitle, line)`；基础纵向范围是以行中心为轴的 `CardTitle.size`，多行时把行距空隙 `line_height - size` 平分给上下相邻两行，上一行向下延伸、下一行向上延伸到中线相接；首行上方、末行下方和单行标题不延伸。单行标题没有第二行热区，换行的较短第二行只有文字宽度可点。封面（含推荐理由 / 时长角标）与任一标题行都调用 `openPlayback(video)` 进入应用内播放页；作者名仅在 B 站 `owner.mid` 有效时调用 `authorSpaceUrl(video)`，经默认浏览器打开 `https://space.bilibili.com/<mid>`。播放量、弹幕、标题第二行留白、行间空白与卡片边缘均无命中效果。卡片不做悬停底色变化，只在可点击区域使用手型光标。
 - 封面框宽度来自四列网格，高度始终为 `card_w * 9 / 16`，整张 16:9 纹理铺满，不做非等比缩放。两行卡片与行间距组成内容高度；内容高于网格视口时启用纵向滚动（`FeedSession::scroll_offset`），鼠标滚轮在首页网格区域调整偏移，右侧绘制滚动条，卡片通过 `PushClipRect` 裁剪绘制并用 `hitButtonClipped()` 把命中区限制在可见部分。切换 / 刷新批次时滚动位置回到顶部。
 - 封面来自 CDN 的 `480w_270h_1c.jpg` 规格，由 `ImageLoader` 下载并用 ImageIO 解码成不透明 RGBA8；`TextureCache` 以 URL 为键缓存 Metal 纹理。加载中或加载失败时显示单一纯色圆角占位。运行中可用 `--ctl placeholders [on|off|toggle]` 强制视频卡片只显示纯色占位并跳过封面请求，也可立即恢复封面。
 
@@ -83,6 +85,25 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 - `AppImpl::settings_page` 控制主区域显示：`drawRoot()` 在首页与 `drawSettings()` 之间切换。点击顶部内容入口会退出设置页并切换到对应信息流；设置页不响应 `⌘R` / `⌘←` / `⌘→` 的批次快捷键。
 - `app_ui_settings.cpp` 绘制设置页：圆角面板内分三行。外观行控制跟随系统 / 浅色 / 深色；账号行显示未登录引导，或头像、用户名、验证状态与等级，按钮分别调用 `openLogin()` 与 `logout()`；字体行左侧只显示“字体”标题，当前字体家族名显示在右侧输入框内，点击后可直接输入新字体名搜索并应用。
 - 登录与字体仍复用原有覆盖层，不新增第二套弹窗或状态；设置页只作为入口与状态展示。
+
+## 播放页
+
+```text
+点击封面或标题 → openPlayback(video)
+  └─ 后台 fetchPlaybackSource(bvid, cookie)
+       ├─ GET /x/web-interface/view?bvid=…     → cid
+       └─ GET /x/player/playurl?bvid=…&cid=…&qn=80&fnval=1&fourk=1 → durl[0].url
+  └─ drainAsync → handlePlaybackResult：校验 request_id → MediaPlayer::load(url)
+       └─ AVPlayerItem 缓冲 → tickPlayback 轮询 status / timeControlStatus → 显示视频层
+```
+
+- **入口与页面结构**：首页封面与标题行现在调用 `openPlayback(video)`，作者仍然打开 B 站个人空间。`AppImpl::playback_open` 为真时 `drawRoot()` 不再画侧栏，而是全宽绘制 `drawPlayback()`：顶栏是返回按钮、视频标题、UP 主与播放 / 弹幕统计；中间是居中的 16:9 舞台；底部是与舞台等宽的圆角控制条。返回按钮或 `Esc` 调用 `closePlayback()`，递增 `playback_request_id` 让在途结果作废并清空播放器。
+- **协议选择**：`fnval=1` 请求 B 站渐进式 `durl`（H.264 / AAC 的单个 MP4），交给系统 AVFoundation，不内置 ffmpeg、不解析 DASH 分离流；`parsePlayurlResponse()` 同时记录 `quality / format / timelength`，在 `durl[].length` 缺失时用 `timelength` 兜底。普通 UGC 无需登录即可拿到 720P；受版权、地区或登录限制的视频返回业务错误码，在舞台中央显示“无法播放”与原因，并提供 `重试` 按钮重新走同一加载流程。
+- **原生视频层**：`MediaPlayer`（`media_player.h/.mm`）在 `main.mm` 启动时由 `App::attachVideoHost()` 绑定到 `LiteBiliView`，创建一个不接收鼠标事件的 `LiteBiliVideoSurfaceView` 子视图，其 layer 上放 `AVPlayerLayer`（`AVLayerVideoGravityResizeAspect`）。每帧 `drawPlayback()` 通过 `setViewport()` 把 ImGui 计算出的 16:9 舞台矩形换算为 AppKit 左下原点坐标，实时设置子视图与视频层 frame；竖屏视频在舞台内居中并保留黑色 / 深石墨侧边，不拉伸。`AVURLAsset` 通过 `AVURLAssetHTTPHeaderFieldsKey` 附带 `Referer: https://www.bilibili.com/` 与桌面 UA，满足 CDN 的防盗链校验；后台线程只取地址，AVFoundation 自己负责缓冲、解码、音视频同步与渲染。
+- **状态机**：`Idle → Loading`（请求地址与封面）`→ Buffering`（AVPlayer 已换 item，等待 `ReadyToPlay`）`→ Ready`；任意阶段出错转 `Failed`。`handlePlaybackResult()` 在正常窗口先隐藏视频层并进入 `Buffering`，`tickPlayback()` 检测到 `ready()` 后显示视频层；播放中断或 item 失败会清空视频层并显示错误态。`AVPlayerItemDidPlayToEndTimeNotification` 标记真实到达片尾，播完后再次播放会先等零秒 seek 完成再 `play`；暂停、seek、重新加载或清空都会递增播放请求代次，使迟到的 seek 回调不会重新启动已暂停的视频。无头模式没有 AVPlayerLayer，`attachVideoHost` 不被调用，`handlePlaybackResult()` 直接进入 `Ready` 并用独立时钟模拟自动播放，便于离屏截图与语义测试；同一套 `drawPlayback()`、控件状态与 AX 节点被真实窗口复用。
+- **控制条**：左侧 44pt 圆形 `Accent` 播放 / 暂停按钮（`player_toggle`），其后是等宽数字时间 `当前 / 总时长`（`playback_time`），中间是整段进度轨道与圆形旋钮（`player_seek`），最右是 40pt 静音切换（`player_mute`，`GhostLight` 圆形 hover 底）。控制条只在 `Ready` 可用；`Loading / Buffering` 时按钮、进度和静音呈禁用色。点击舞台任意位置（`player_stage_click`）切换播放 / 暂停。进度条按住或拖动时仅更新旋钮与时间预览，松开时一次性调用 `seekToTime`；键盘 `空格` 播放 / 暂停、`←` / `→` 后退 / 前进 5 秒、`Home` / `End` 回到开头 / 跳到片尾、`M` 静音。按钮的可见标签取当前动作（“播放 / 暂停”“静音 / 取消静音”），与 AXPress 行为一致。
+- **点击层级**：原生视频子视图 `hitTest:` 返回 `nil`，不拦截事件；整个窗口仍由 `LiteBiliView` → ImGui 接收输入。舞台命中框严格等于 `stage_max - stage_min`，控制条位于舞台下方，不与舞台重叠；进度条与静音按钮之间保留间距，静音按钮不与进度命中区重叠。`ui::button` 继续负责 hover / pressed / tooltip 与 AX 登记。
+- **主题**：播放页背景与顶栏文字使用 `Canvas / Ink / Muted`，控制条使用 `Surface / Line / Text`，进度填充、旋钮描边与播放按钮使用唯一 `Accent`；视频舞台本身始终为固定深色 `RailBg`，海报预览在加载 / 缓冲 / 错误时铺底。深色与浅色主题只切换页面外壳，不改变视频帧。
 
 ## 登录流程
 
@@ -135,7 +156,7 @@ tickLogin()  （每 ~2s，单飞）
   - 每张卡片发布封面 / 标题行 / 作者三类 `AXLink`：`card_cover_<序号>_<bvid>`（label 为视频标题，value `视频封面`）、`card_<序号>_<bvid>`（第一行标题，label 为完整标题，value 为 UP 主）、`card_title_<序号>_<bvid>_2`（换行后的第二行标题，frame 只覆盖第二行实际文字宽度）、`card_author_<序号>_<bvid>`（label 为 UP 主名，value `UP 主`，仅 owner.mid 有效时存在），每个 frame 与各自可点击区域一致。按钮标题取自 `ButtonSpec.label`（纯图标按钮取 `TooltipSpec.label`），输入框、分组及卡片带稳定 `AXIdentifier` 便于自动化定位。原生窗口红绿黄按钮仍由 AppKit 提供。
 - **图标**：界面图标来自随包的 Lucide 字体 `assets/fonts/lucide/lucide.woff2`（`lucide-static@1.96.0`，ISC，许可证在 `assets/fonts/lucide/LICENSE`）。CMake 把字体与许可证拷进应用包 `Contents/Resources/`，`platform::resourcePath()` 定位，`FontFile` 以只读 `mmap` 打开。
   - `loadFonts()` 将 Lucide 加载为独立的 `Fonts::icons`，不合并进正文 / 粗体字体，也不改变 `io.FontDefault`。正文字体与自定义字体逻辑不受影响。
-  - `ui::icon()` 把 `ui::Icon` 枚举映射到 Lucide 名称对应的私有区码位（`sparkles`、`flame`、`refresh-cw`、`chevron-left` / `chevron-right`、`play`、`x`、`square-arrow-out-up-right`、`message-square-text`、`qr-code`、`check`、`circle-alert`、`user`、`case-sensitive`），编码为 UTF-8 后按目标像素尺寸交给 FreeType 动态栅格化。
+  - `ui::icon()` 把 `ui::Icon` 枚举映射到 Lucide 名称对应的私有区码位（`sparkles`、`flame`、`refresh-cw`、`chevron-left` / `chevron-right`、`play` / `pause`、`volume-2` / `volume-x`、`rotate-ccw`、`x`、`square-arrow-out-up-right`、`message-square-text`、`qr-code`、`check`、`circle-alert`、`user`、`case-sensitive`），编码为 UTF-8 后按目标像素尺寸交给 FreeType 动态栅格化。
   - `ui::spinner()` 复用 `icon()`：`rotation` 非零时，绕 `center` 旋转本次 `AddText` 新增的顶点，实现旋转刷新图标。
   - 界面图标只通过 Lucide 字体绘制，不再保留自绘矢量回退；字体或码位缺失时 `ui::icon()` 直接返回。
 - **应用图标**：同时交付两套格式。`assets/AppIcon.icon` 是 Icon Composer 源文件：纯黑全出血背景 + 透明前景图层（白色电视轮廓与粉色切角，`glass: true`）；`scripts/generate_icon.py` 调 Xcode `actool` 编译为 `assets/Assets.car`，CMake 将其与 `AppIcon.icns` 一起放进 `Contents/Resources`。`Info.plist` 同时声明 `CFBundleIconName = AppIcon`（macOS 26+ 使用，由系统生成 squircle 外形、玻璃边缘与深浅色外观）和 `CFBundleIconFile = AppIcon`（旧系统回退到传统 `.icns`）。新格式不再自己绘制圆角底或透明留白，避免被系统误判为旧图标而套灰色底板。
@@ -166,7 +187,7 @@ tickLogin()  （每 ~2s，单飞）
 
 - 批次窗口：初始一轮、预载水位、换一批等待预载、尾部下一批、尾部预载不足、预载多次补足、预载失败后的排队动作、整轮重复、轮内重复、队列上限裁剪。
 - WBI：混淆表、参数过滤、URL 编码、签名、推荐两段子请求的游标与首轮 / 重试 / 换一批 / 预载场景。
-- B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常。
+- B 站解析：推荐与热门结构、广告 / 直播过滤、HTML 实体、二维码轮询五种结果、Cookie 拼接、`nav` 登录 / 失效 / 异常；播放解析覆盖 `view.cid`、`playurl.durl` 的 HTTPS 归一化与时长 / 清晰度 / 格式、`timelength` 兜底、仅 DASH 或受限视频的错误。
 - 会话：JSON 往返、版本与缺失字段校验、本地文件读写与删除。
 - 字体：单一字体偏好 JSON 往返、非法版本 / 空路径处理、本地文件读写；FreeType 字体枚举对缺失文件、损坏文件及系统 TTC 的处理；字体家族分组、常规 / 粗体自动解析与单字重合成粗体判定；`fontFaceSupportsChineseUI()` 对冬青黑体等中文字体返回真、对 Microsoft Sans Serif 等纯拉丁字体与缺失文件返回假；`font_metrics.h` 的 0.8em / 0.2em 归一化在 1× / 2× 密度下按最近像素取整并合计为 1em。墨迹外框居中依赖运行时的 ImGui 字体图集，由应用构建与字体切换流程覆盖，不在无 UI 的核心单测里重复实现。
 - 外观：`system / light / dark` 序列化往返、非法版本 / 模式回退；本地文件读写与缺失时默认跟随系统。

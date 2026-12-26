@@ -437,6 +437,59 @@ FeedPage parseFeedResponse(FeedKind kind, const std::string& body, size_t limit)
     return page;
 }
 
+VideoViewInfo parseVideoViewResponse(const std::string& body)
+{
+    VideoViewInfo result;
+    bool ok = false;
+    const json root = parseJson(body, ok);
+    if (!ok) {
+        result.error = "视频信息解析失败";
+        return result;
+    }
+    const int code = intAt(root, "code", -1);
+    if (code != 0) {
+        result.error = code == -404 ? "视频不存在或已下架" : stringAt(root, "message", "视频信息获取失败");
+        return result;
+    }
+    const json& data = root.contains("data") && root["data"].is_object() ? root["data"] : json::object();
+    result.cid = uintAt(data, "cid", 0);
+    result.duration_seconds = static_cast<int64_t>(uintAt(data, "duration", 0));
+    if (result.cid == 0)
+        result.error = "视频信息缺少播放标识";
+    return result;
+}
+
+PlaybackSource parsePlayurlResponse(const std::string& body)
+{
+    PlaybackSource result;
+    bool ok = false;
+    const json root = parseJson(body, ok);
+    if (!ok) {
+        result.error = "播放地址解析失败";
+        return result;
+    }
+    const int code = intAt(root, "code", -1);
+    if (code != 0) {
+        const std::string message = stringAt(root, "message");
+        result.error = code == -404 ? "该视频暂不可播放，可能需要登录或已下架"
+            : (message.empty() ? "播放地址获取失败" : message);
+        return result;
+    }
+    const json& data = root.contains("data") && root["data"].is_object() ? root["data"] : json::object();
+    if (data.contains("durl") && data["durl"].is_array() && !data["durl"].empty()) {
+        const json& first = data["durl"].front();
+        result.url = httpsUrl(stringAt(first, "url"));
+        result.duration_ms = uintAt(first, "length", 0);
+    }
+    if (result.duration_ms == 0)
+        result.duration_ms = uintAt(data, "timelength", 0);
+    result.quality = intAt(data, "quality", 0);
+    result.format = stringAt(data, "format");
+    if (result.url.empty())
+        result.error = "该视频暂无可用的渐进播放流";
+    return result;
+}
+
 QrCodeData parseQrGenerateResponse(const std::string& body)
 {
     QrCodeData result;
@@ -742,6 +795,38 @@ FeedRound fetchFeedRound(const FeedRoundPlan& plan, const std::string& cookie, i
             std::this_thread::sleep_for(std::chrono::milliseconds(800 * (attempt + 1)));
     }
     return result;
+}
+
+PlaybackSource fetchPlaybackSource(const std::string& bvid, const std::string& cookie)
+{
+    if (bvid.empty()) {
+        PlaybackSource result;
+        result.error = "视频标识为空";
+        return result;
+    }
+    const HttpResponse view_response = httpGet(
+        "https://api.bilibili.com/x/web-interface/view?bvid=" + percentEncode(bvid),
+        commonHeaders(cookie), 10, 4);
+    if (!view_response.ok()) {
+        PlaybackSource result;
+        result.error = view_response.error.empty() ? "视频信息获取失败" : view_response.error;
+        return result;
+    }
+    const VideoViewInfo view = parseVideoViewResponse(view_response.body);
+    if (!view.error.empty()) {
+        PlaybackSource result;
+        result.error = view.error;
+        return result;
+    }
+    const std::string url = "https://api.bilibili.com/x/player/playurl?bvid=" + percentEncode(bvid)
+        + "&cid=" + std::to_string(view.cid) + "&qn=80&fnver=0&fnval=1&fourk=1";
+    const HttpResponse play_response = httpGet(url, commonHeaders(cookie), 12, 5);
+    if (!play_response.ok()) {
+        PlaybackSource result;
+        result.error = play_response.error.empty() ? "播放地址获取失败" : play_response.error;
+        return result;
+    }
+    return parsePlayurlResponse(play_response.body);
 }
 
 QrCodeData generateQrCode()

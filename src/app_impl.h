@@ -9,6 +9,7 @@
 #include "font_catalog.h"
 #include "font_prefs.h"
 #include "image_loader.h"
+#include "media_player.h"
 #include "model.h"
 #include "platform.h"
 #include "texture_cache.h"
@@ -104,9 +105,15 @@ struct NavEnvelope {
     NavResult nav;
 };
 
+struct PlaybackEnvelope {
+    uint64_t request_id = 0;
+    PlaybackSource source;
+};
+
 struct AsyncState {
     std::mutex mutex;
     std::vector<FeedFetchResult> feed_results;
+    std::vector<PlaybackEnvelope> playback_results;
     std::vector<QrGenerateEnvelope> qr_generate_results;
     std::vector<QrPollEnvelope> qr_poll_results;
     std::vector<NavEnvelope> nav_results;
@@ -139,6 +146,23 @@ struct AppImpl {
     void handleQrGenerated(QrGenerateEnvelope& envelope, double now);
     void handleQrPolled(QrPollEnvelope& envelope, double now);
     void handleNav(NavEnvelope& envelope, double now);
+    void handlePlaybackResult(PlaybackEnvelope& envelope);
+
+    // --- 播放页 ---
+    void openPlayback(const VideoItem& video);
+    void closePlayback();
+    void startPlaybackLoad();
+    void tickPlayback();
+    void drawPlayback(ImDrawList* dl, ImVec2 display, double now);
+    // 正常窗口转发给 AVPlayer；无头模式维护等价的模拟播放状态，供截图与语义测试。
+    void togglePlaybackPlay();
+    void togglePlaybackMuted();
+    void seekPlayback(double seconds);
+    void pausePlaybackForWindowClose();
+    bool playbackPlaying() const;
+    bool playbackMuted() const;
+    double playbackCurrentSeconds() const;
+    double playbackTotalSeconds() const;
 
     // --- 首页批次 ---
     FeedSession& activeSession();
@@ -281,6 +305,27 @@ struct AppImpl {
     std::string toast_message;
     ImU32 toast_accent = ui::color::Accent;
     double toast_expires_at = 0.0;
+
+    // 播放页：提示数据 → 获取 view/playurl → 原生 AVPlayerLayer 播放。
+    bool playback_open = false;
+    VideoItem playback_video;
+    enum class PlaybackState {
+        Idle,
+        Loading,
+        Buffering,
+        Ready,
+        Failed,
+    };
+    PlaybackState playback_state = PlaybackState::Idle;
+    uint64_t playback_request_id = 0;
+    PlaybackSource playback_source;
+    std::string playback_error;
+    bool playback_scrubbing = false;
+    double playback_scrub_seconds = 0.0;
+    bool playback_headless_playing = false;
+    bool playback_headless_muted = false;
+    double playback_headless_position = 0.0;
+    MediaPlayer player;
 
     // 运行中本地控制通道（最后声明，析构时先停线程并移除套接字）。
     ControlServer control_server;

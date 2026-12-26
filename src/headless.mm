@@ -455,6 +455,9 @@ ImGuiKey keyFromName(const std::string& name)
     if (name == "left") return ImGuiKey_LeftArrow;
     if (name == "right") return ImGuiKey_RightArrow;
     if (name == "space") return ImGuiKey_Space;
+    if (name == "home") return ImGuiKey_Home;
+    if (name == "end") return ImGuiKey_End;
+    if (name == "m") return ImGuiKey_M;
     return ImGuiKey_None;
 }
 

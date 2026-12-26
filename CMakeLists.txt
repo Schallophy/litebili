@@ -108,11 +108,14 @@ add_executable(litebili MACOSX_BUNDLE
     src/app_feed.cpp
     src/app_auth.cpp
     src/app_fonts.cpp
+    src/app_playback.cpp
     src/app_ui_chrome.cpp
     src/app_ui_home.cpp
+    src/app_ui_playback.cpp
     src/app_ui_login.cpp
     src/app_ui_fonts.cpp
     src/app_ui_settings.cpp
+    src/media_player.mm
     src/texture_cache.mm
     src/platform_mac.mm
     ${QRCODEGEN_DIR}/qrcodegen.cpp
@@ -133,8 +136,10 @@ target_link_libraries(litebili PRIVATE
     "-framework QuartzCore"
     "-framework CoreText"
     "-framework UniformTypeIdentifiers"
+    "-framework AVFoundation"
+    "-framework CoreMedia"
 )
-foreach(source IN ITEMS src/main.mm src/headless.mm src/texture_cache.mm src/platform_mac.mm)
+foreach(source IN ITEMS src/main.mm src/headless.mm src/media_player.mm src/texture_cache.mm src/platform_mac.mm)
     set_source_files_properties(${source} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endforeach()
 

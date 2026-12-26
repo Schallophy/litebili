@@ -116,12 +116,14 @@ void AppImpl::drainAsync()
     std::vector<QrGenerateEnvelope> qr_generated;
     std::vector<QrPollEnvelope> qr_polled;
     std::vector<NavEnvelope> nav_results;
+    std::vector<PlaybackEnvelope> playback_results;
     {
         std::lock_guard<std::mutex> lock(async_state->mutex);
         feed_results.swap(async_state->feed_results);
         qr_generated.swap(async_state->qr_generate_results);
         qr_polled.swap(async_state->qr_poll_results);
         nav_results.swap(async_state->nav_results);
+        playback_results.swap(async_state->playback_results);
     }
 
     const double now = ImGui::GetTime();
@@ -129,6 +131,8 @@ void AppImpl::drainAsync()
         handleFeedResult(result);
     for (auto& envelope : nav_results)
         handleNav(envelope, now);
+    for (auto& envelope : playback_results)
+        handlePlaybackResult(envelope);
     for (auto& envelope : qr_generated)
         handleQrGenerated(envelope, now);
     for (auto& envelope : qr_polled)
@@ -286,15 +290,33 @@ void AppImpl::update()
 
     const double now = ImGui::GetTime();
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-        if (login_open)
+        if (playback_open)
+            closePlayback();
+        else if (login_open)
             closeLogin();
         else if (font_dialog_open)
             closeFontDialog();
     }
     tickLogin(now);
+    tickPlayback();
+
+    if (playback_open && playback_state == PlaybackState::Ready && !login_open && !font_dialog_open) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Space, false))
+            togglePlaybackPlay();
+        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false))
+            seekPlayback(playbackCurrentSeconds() - 5.0);
+        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, false))
+            seekPlayback(playbackCurrentSeconds() + 5.0);
+        if (ImGui::IsKeyPressed(ImGuiKey_Home, false))
+            seekPlayback(0.0);
+        if (ImGui::IsKeyPressed(ImGuiKey_End, false))
+            seekPlayback(playbackTotalSeconds());
+        if (ImGui::IsKeyPressed(ImGuiKey_M, false))
+            togglePlaybackMuted();
+    }
 
     const bool command = io.KeySuper || io.KeyCtrl;
-    if (!settings_page && !login_open && !font_dialog_open && command) {
+    if (!playback_open && !settings_page && !login_open && !font_dialog_open && command) {
         FeedSession& session = activeSession();
         if (ImGui::IsKeyPressed(ImGuiKey_R, false))
             onRefresh(session);
@@ -334,4 +356,14 @@ bool App::takeFontReload(FontPreferences& out)
 void App::applyFonts(const ui::Fonts& fonts)
 {
     impl_->applyFonts(fonts);
+}
+
+void App::attachVideoHost(void* ns_view)
+{
+    impl_->player.attach(ns_view);
+}
+
+void App::pausePlaybackForWindowClose()
+{
+    impl_->pausePlaybackForWindowClose();
 }

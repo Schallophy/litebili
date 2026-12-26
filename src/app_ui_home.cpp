@@ -352,12 +352,7 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
 
     const bool open_video = cover_state.pressed || title_pressed;
     if (open_video) {
-        if (platform::openUrl(watchUrl(video))) {
-            const std::string short_title = ui::ellipsize(fonts, ui::type::BodySmall, video.title, 260.0f);
-            showToast("已在浏览器打开：" + short_title, ui::color::Accent);
-        } else {
-            showToast("无法打开浏览器，请检查默认浏览器设置", ui::color::DangerOnDark);
-        }
+        openPlayback(video);
     } else if (author_state.pressed) {
         if (platform::openUrl(author_url)) {
             const std::string short_author = ui::ellipsize(fonts, ui::type::BodySmall, author, 260.0f);

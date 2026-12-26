@@ -35,6 +35,12 @@ public:
     bool takeFontReload(FontPreferences& out);
     void applyFonts(const ui::Fonts& fonts);
 
+    // 正常窗口把内容视图交给 AVPlayerLayer 承载播放页面；无头模式不调用。
+    void attachVideoHost(void* ns_view);
+
+    // 关闭窗口但进程继续驻留 Dock 时暂停在播视频；重新打开窗口后由用户继续。
+    void pausePlaybackForWindowClose();
+
 private:
     std::unique_ptr<AppImpl> impl_;
 };

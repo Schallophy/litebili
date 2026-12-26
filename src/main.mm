@@ -592,6 +592,7 @@ bool startApplication(NativeContext& context, id<NSWindowDelegate> window_delega
     app_options.debug_mode = gLaunchDebugMode || (debug_env && std::string(debug_env) == "1");
 #endif
     context.app = std::make_unique<App>(*context.textures, fonts, font_preferences, app_options);
+    context.app->attachVideoHost((__bridge void*)view);
 
     if (!ImGui_ImplOSX_Init(view)) {
         std::fprintf(stderr, "LiteBili: failed to initialize the AppKit input backend\n");
@@ -687,6 +688,8 @@ void shutdownApplication(NativeContext& context)
     (void)notification;
     [self.frameTimer invalidate];
     self.frameTimer = nil;
+    if (self.nativeContext && self.nativeContext->app)
+        self.nativeContext->app->pausePlaybackForWindowClose();
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)sender

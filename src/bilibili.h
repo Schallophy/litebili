@@ -19,6 +19,20 @@ struct FeedPage {
     std::string error;
 };
 
+struct VideoViewInfo {
+    uint64_t cid = 0;
+    int64_t duration_seconds = 0;
+    std::string error;
+};
+
+struct PlaybackSource {
+    std::string url;
+    uint64_t duration_ms = 0;
+    int quality = 0;
+    std::string format;
+    std::string error;
+};
+
 struct QrCodeData {
     std::string url;
     std::string key;
@@ -94,6 +108,8 @@ std::string sizedImageUrl(const std::string& url, const std::string& suffix);
 std::string cookiesFromHeaders(const std::vector<HttpHeader>& headers);
 
 FeedPage parseFeedResponse(FeedKind kind, const std::string& body, size_t limit = 64);
+VideoViewInfo parseVideoViewResponse(const std::string& body);
+PlaybackSource parsePlayurlResponse(const std::string& body);
 QrCodeData parseQrGenerateResponse(const std::string& body);
 QrPollResult parseQrPollResponse(const std::string& body, const std::vector<HttpHeader>& headers);
 NavResult parseNavResponse(const std::string& body);
@@ -112,6 +128,7 @@ std::string percentEncode(std::string_view value);
 
 // 拉取“一轮”：推荐流为两次 WBI 子请求的拼接；热门为接口的一页。条数完全由接口决定。
 FeedRound fetchFeedRound(const FeedRoundPlan& plan, const std::string& cookie, int attempts = 3);
+PlaybackSource fetchPlaybackSource(const std::string& bvid, const std::string& cookie);
 QrCodeData generateQrCode();
 QrPollResult pollQrCode(const std::string& key);
 NavResult fetchNav(const std::string& cookie);

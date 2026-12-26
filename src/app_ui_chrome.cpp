@@ -23,11 +23,15 @@ void AppImpl::drawRoot(double now)
     ImGui::Begin("##litebili_root", nullptr, flags);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(ImVec2(0, 0), display, ui::color::Canvas);
-    drawSidebar(dl, display, now);
-    if (settings_page)
-        drawSettings(dl, display, now);
-    else
-        drawMain(dl, display, now);
+    if (playback_open) {
+        drawPlayback(dl, display, now);
+    } else {
+        drawSidebar(dl, display, now);
+        if (settings_page)
+            drawSettings(dl, display, now);
+        else
+            drawMain(dl, display, now);
+    }
     ImGui::End();
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(3);

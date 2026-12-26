@@ -465,6 +465,43 @@ void testFeedParsing()
     CHECK(!parseFeedResponse(FeedKind::Popular, R"({"code":0,"data":{"list":[]}})", 8).error.empty());
 }
 
+void testPlaybackParsing()
+{
+    const VideoViewInfo view = parseVideoViewResponse(
+        R"({"code":0,"data":{"bvid":"BV1xx","cid":44797919972,"duration":781.7}})");
+    CHECK(view.error.empty());
+    CHECK(view.cid == 44797919972ULL);
+    CHECK(view.duration_seconds == 781);
+    CHECK(!parseVideoViewResponse(R"({"code":-404,"message":"啥都木有"})").error.empty());
+    CHECK(parseVideoViewResponse(R"({"code":-404,"message":"啥都木有"})").error == "视频不存在或已下架");
+    CHECK(!parseVideoViewResponse(R"({"code":0,"data":{"duration":10}})").error.empty());
+    CHECK(!parseVideoViewResponse("not json").error.empty());
+
+    const PlaybackSource source = parsePlayurlResponse(
+        R"({"code":0,"data":{"quality":64,"format":"mp4","timelength":781717,"durl":[{"order":1,"length":781717,"size":130411755,"url":"http://cdn.example/video.mp4?token=a"}]}})");
+    CHECK(source.error.empty());
+    CHECK(source.url == "https://cdn.example/video.mp4?token=a");
+    CHECK(source.duration_ms == 781717);
+    CHECK(source.quality == 64);
+    CHECK(source.format == "mp4");
+
+    // timelength 作为 durl.length 缺失时的后备时长。
+    const PlaybackSource fallback = parsePlayurlResponse(
+        R"({"code":0,"data":{"timelength":120000,"durl":[{"url":"//cdn.example/v.mp4"}]}})");
+    CHECK(fallback.error.empty());
+    CHECK(fallback.url == "https://cdn.example/v.mp4");
+    CHECK(fallback.duration_ms == 120000);
+
+    const PlaybackSource dash_only = parsePlayurlResponse(
+        R"({"code":0,"data":{"dash":{"video":[]}}})");
+    CHECK(dash_only.url.empty());
+    CHECK(!dash_only.error.empty());
+    const PlaybackSource restricted = parsePlayurlResponse(
+        R"({"code":-404,"message":"啥都木有","data":[]})");
+    CHECK(restricted.error.find("可能需要登录") != std::string::npos);
+    CHECK(!parsePlayurlResponse("not json").error.empty());
+}
+
 void testQrAndNavParsing()
 {
     QrCodeData generated = parseQrGenerateResponse(
@@ -1000,6 +1037,7 @@ int main()
         {"duplicates, dedupe and queue cap", testDuplicatesAndHistoryWindow},
         {"WBI signing and round plans", testWbiAndRoundPlans},
         {"feed parsing", testFeedParsing},
+        {"playback parsing", testPlaybackParsing},
         {"qr and nav parsing", testQrAndNavParsing},
         {"session serialization", testSessionSerialization},
         {"font preferences", testFontPreferences},

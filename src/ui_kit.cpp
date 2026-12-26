@@ -760,6 +760,10 @@ uint32_t iconCodepoint(Icon kind)
     case Icon::ChevronLeft: return 0xE06Eu;  // chevron-left
     case Icon::ChevronRight: return 0xE06Fu; // chevron-right
     case Icon::Play: return 0xE13Cu;         // play
+    case Icon::Pause: return 0xE12Eu;        // pause
+    case Icon::Volume2: return 0xE1ABu;      // volume-2
+    case Icon::VolumeX: return 0xE1ACu;      // volume-x
+    case Icon::RotateCcw: return 0xE148u;    // rotate-ccw
     case Icon::Close: return 0xE1B2u;        // x
     case Icon::External: return 0xE5A4u;     // square-arrow-out-up-right
     case Icon::Danmaku: return 0xE575u;      // message-square-text
