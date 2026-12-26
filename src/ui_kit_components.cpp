@@ -65,14 +65,6 @@ const CoverPalette kCoverPalettes[] = {
     {IM_COL32(210, 225, 244, 255), IM_COL32(240, 247, 255, 255), IM_COL32(30, 64, 175, 255)},
 };
 
-const ImU32 kAuthorDots[] = {
-    IM_COL32(14, 165, 233, 255),
-    IM_COL32(244, 114, 182, 255),
-    IM_COL32(245, 158, 11, 255),
-    IM_COL32(16, 185, 129, 255),
-    IM_COL32(139, 92, 246, 255),
-};
-
 } // namespace
 
 ButtonState navItem(const Fonts& fonts, ImVec2 pos, ImVec2 size, const NavItemSpec& spec)
@@ -513,11 +505,6 @@ void toast(ImDrawList* draw_list, const Fonts& fonts, ImVec2 display, std::strin
 const CoverPalette& coverPalette(size_t index)
 {
     return kCoverPalettes[index % (sizeof(kCoverPalettes) / sizeof(kCoverPalettes[0]))];
-}
-
-ImU32 authorAccent(size_t index)
-{
-    return kAuthorDots[index % (sizeof(kAuthorDots) / sizeof(kAuthorDots[0]))];
 }
 
 } // namespace ui

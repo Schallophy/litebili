@@ -283,10 +283,8 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
     // UP 主
     const float author_center_y = title_y + title_line_h * 2.0f + 10.0f;
     const std::string author = video.author.empty() ? "未知 UP 主" : video.author;
-    const ImU32 dot = ui::authorAccent(hashText(author));
-    dl->AddCircleFilled(ImVec2(pos.x + 4.0f, author_center_y), 3.0f, dot);
-    ui::textMid(dl, fonts, ui::type::Meta, pos.x + 14.0f, author_center_y, ui::color::Muted,
-                ui::ellipsize(fonts, ui::type::Meta, author, card_width - 14.0f));
+    ui::textMid(dl, fonts, ui::type::Meta, pos.x, author_center_y, ui::color::Muted,
+                ui::ellipsize(fonts, ui::type::Meta, author, card_width));
 
     // 播放 / 弹幕
     const float stats_center_y = author_center_y + 20.0f;

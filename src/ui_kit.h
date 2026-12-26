@@ -474,13 +474,12 @@ void badge(ImDrawList* draw_list, const Fonts& fonts, BadgeKind kind, ImVec2 top
 void toast(ImDrawList* draw_list, const Fonts& fonts, ImVec2 display, std::string_view message,
            ImU32 accent, float opacity);
 
-// 头像占位与作者指示点的内容调色板，同样属于设计语言。
+// 头像占位的封面内容调色板，同样属于设计语言。
 struct CoverPalette {
     ImU32 base;
     ImU32 blob;
     ImU32 accent;
 };
 const CoverPalette& coverPalette(size_t index);
-ImU32 authorAccent(size_t index);
 
 } // namespace ui
