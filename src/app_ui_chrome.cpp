@@ -1,4 +1,5 @@
 #include "app_impl.h"
+#include "accessibility.h"
 
 #include <cmath>
 #include <string>
@@ -36,6 +37,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
 {
     (void)now;
     const float H = display.y;
+    ui::a11y::GroupScope sidebar_group("sidebar", "侧边栏", {0.0f, 0.0f, kRailWidth, H});
     dl->AddRectFilled(ImVec2(0, 0), ImVec2(kRailWidth, H), ui::color::SidebarBg);
 
     // 品牌：只显示透明底的 LiteBili 图形，顶部留出 macOS 红绿灯的位置。
@@ -64,6 +66,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         const ImVec2 pos(14.0f, y);
         const ImVec2 size(184.0f, 48.0f);
         const bool active = !settings_page && active_kind == item.kind;
+        ui::a11y::addButton(item.id, item.label, {pos.x, pos.y, size.x, size.y}, true, active);
         const ui::ButtonState state = ui::hitButton(item.id, pos, size, true);
         ImU32 background = IM_COL32(0, 0, 0, 0);
         if (active) {
@@ -91,6 +94,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
         const ImVec2 pos(14.0f, H - 72.0f);
         const ImVec2 size(184.0f, 48.0f);
         const bool active = settings_page;
+        ui::a11y::addButton("nav_settings", "设置", {pos.x, pos.y, size.x, size.y}, true, active);
         const ui::ButtonState state = ui::hitButton("##nav_settings", pos, size, true);
         ImU32 background = IM_COL32(0, 0, 0, 0);
         if (active) {
@@ -153,6 +157,7 @@ void AppImpl::drawToast(ImDrawList* dl, ImVec2 display, double now)
     const float box_h = 42.0f;
     const ImVec2 p1(display.x - 26.0f, display.y - 24.0f);
     const ImVec2 p0(p1.x - box_w, p1.y - box_h);
+    ui::a11y::addToast(message, {p0.x, p0.y, p1.x - p0.x, p1.y - p0.y});
 
     for (int i = 3; i >= 1; --i) {
         const float e = static_cast<float>(i) * 2.0f;

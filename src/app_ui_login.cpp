@@ -1,4 +1,5 @@
 #include "app_impl.h"
+#include "accessibility.h"
 #include "qrcodegen.hpp"
 
 #include <algorithm>
@@ -68,6 +69,7 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     const float card_h = std::min(492.0f, display.y - 52.0f);
     const ImVec2 card_min(std::floor((display.x - card_w) * 0.5f), std::floor((display.y - card_h) * 0.5f));
     const ImVec2 card_max(card_min.x + card_w, card_min.y + card_h);
+    ui::a11y::GroupScope login_group("login_dialog", "扫码登录", {card_min.x, card_min.y, card_w, card_h}, true);
     const float left_w = std::clamp(card_w * 0.405f, 300.0f, 344.0f);
     const float right_x = card_min.x + left_w + 42.0f;
     const float right_w = card_w - left_w - 84.0f;
@@ -128,11 +130,13 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
             ui::spinner(fonts, dl, ImVec2(qr_center_x, qr_center_y - 10.0f), 13.0f, ui::color::Cyan, static_cast<float>(now));
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::PaperMuted,
                            "正在生成二维码");
+            ui::a11y::addStaticText("login_qr_status", "正在生成二维码", {qr_center_x - 90.0f, qr_center_y + 18.0f, 180.0f, 24.0f});
         } else {
             dl->AddCircleFilled(ImVec2(qr_center_x, qr_center_y - 14.0f), 24.0f, ui::color::PaperDangerSoft);
             ui::icon(dl, fonts, ui::Icon::Alert, ImVec2(qr_center_x, qr_center_y - 14.0f), 22.0f, ui::color::PaperDanger);
             ui::textCenter(dl, fonts, ui::type::BodySmall, ImVec2(qr_center_x, qr_center_y + 30.0f), ui::color::PaperMuted,
                            "二维码不可用");
+            ui::a11y::addStaticText("login_qr_status", "二维码不可用", {qr_center_x - 90.0f, qr_center_y + 18.0f, 180.0f, 24.0f});
         }
     }
 
@@ -184,6 +188,8 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
         dl->AddCircleFilled(ImVec2(dot_x, status_center_y), 7.0f, ui::withAlpha(copy.accent, 0.16f * pulse));
     dl->AddCircleFilled(ImVec2(dot_x, status_center_y), 3.6f, ui::withAlpha(copy.accent, pulse));
     ui::textCenter(dl, fonts, ui::type::Heading, ImVec2(title_center_x, status_center_y), title_color, copy.title);
+    ui::a11y::addStaticText("login_status_title", copy.title, {title_center_x - 130.0f, status_center_y - 15.0f, 260.0f, 30.0f});
+    ui::a11y::addStaticText("login_status_detail", copy.subtitle, {qr_center_x - (left_w - 52.0f) * 0.5f, q1.y + 45.0f, left_w - 52.0f, 44.0f});
 
     const std::vector<std::string> sub_lines = ui::wrapText(fonts, ui::type::Meta, copy.subtitle, left_w - 52.0f, 2);
     for (size_t i = 0; i < sub_lines.size(); ++i) {
@@ -197,6 +203,8 @@ void AppImpl::drawLoginOverlay(ImVec2 display, double now)
     // 右侧深色面板
     ui::textMid(dl, fonts, ui::type::ModalTitle, right_x, card_min.y + 79.0f, ui::color::RailText, "扫码登录");
     ui::textMid(dl, fonts, ui::type::Body, right_x, card_min.y + 114.0f, ui::color::ModalMuted, "用哔哩哔哩 App 扫一扫");
+    ui::a11y::addStaticText("login_heading", "扫码登录", {right_x, card_min.y + 55.0f, 240.0f, ui::type::ModalTitle.size});
+    ui::a11y::addStaticText("login_instruction", "用哔哩哔哩 App 扫一扫", {right_x, card_min.y + 102.0f, 300.0f, ui::type::Body.size});
 
     const char* steps[] = {
         "打开哔哩哔哩 App",

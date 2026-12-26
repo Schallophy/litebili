@@ -1,4 +1,5 @@
 #include "app_impl.h"
+#include "accessibility.h"
 
 #include "imgui_internal.h"
 
@@ -45,8 +46,11 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
     const float panel_h = kSettingsRowHeight * 3.0f;
 
     dl->AddRectFilled(ImVec2(kRailWidth, 0.0f), display, ui::color::Canvas);
+    ui::a11y::GroupScope settings_group("settings", "设置", {kRailWidth, 0.0f, std::max(0.0f, display.x - kRailWidth), display.y});
     ui::textMid(dl, fonts, ui::type::PageTitle, x0, top + ui::type::PageTitle.size * 0.5f + 1.0f,
                 ui::color::Ink, "设置");
+    ui::a11y::addStaticText("page_title", "设置",
+                            {x0, top, ui::measureWidth(fonts, ui::type::PageTitle, "设置"), ui::type::PageTitle.size});
 
     const ImVec2 p0(x0, panel_y);
     const ImVec2 p1(x0 + panel_w, panel_y + panel_h);
@@ -102,8 +106,10 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         for (size_t i = 0; i < 3; ++i) {
             const ImVec2 seg0(segment_x, track0.y + kTrackPad);
             const ImVec2 seg1(seg0.x + widths[i], seg0.y + kSegmentHeight);
-            const ui::ButtonState state = ui::hitButton(options[i].id, seg0, seg1 - seg0, true);
             const bool selected = appearance_mode == options[i].mode;
+            ui::a11y::addButton(options[i].id, options[i].label, {seg0.x, seg0.y, seg1.x - seg0.x, seg1.y - seg0.y},
+                                true, selected);
+            const ui::ButtonState state = ui::hitButton(options[i].id, seg0, seg1 - seg0, true);
             if (selected)
                 dl->AddRectFilled(seg0, seg1, ui::color::Ink, 9.0f);
             else if (state.hovered)
@@ -123,6 +129,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         ui::textMid(dl, fonts, ui::type::Heading, text_x, row_y + 38.0f, ui::color::Ink, "外观");
         ui::textMid(dl, fonts, ui::type::Caption, text_x, row_y + 67.0f, ui::color::Muted,
                     ui::ellipsize(fonts, ui::type::Caption, detail, text_w));
+        ui::a11y::addStaticText("appearance_title", "外观", {text_x, row_y + 24.0f, 120.0f, 28.0f});
+        ui::a11y::addStaticText("appearance_detail", detail, {text_x, row_y + 54.0f, text_w, 24.0f});
     }
 
     // 账号
@@ -192,6 +200,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const std::string detail_text = ui::ellipsize(fonts, ui::type::Caption, detail,
                                                       std::max(0.0f, text_w - (detail_x - text_x)));
         ui::textMid(dl, fonts, ui::type::Caption, detail_x, row_y + 67.0f, ui::color::Muted, detail_text);
+        ui::a11y::addStaticText("account_title", title_text, {text_x, row_y + 24.0f, text_w, 28.0f});
+        ui::a11y::addStaticText("account_detail", detail_text, {detail_x, row_y + 54.0f, text_w, 24.0f});
 
         const ImVec2 button_pos(row_right - button_w, center_y - 20.0f);
         if (ui::button(fonts, button_id, button_pos, spec).pressed) {
@@ -221,6 +231,14 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         constexpr float kInputHeight = 40.0f;
         const ImVec2 input_min(row_right - kInputWidth, center_y - kInputHeight * 0.5f);
         const ImVec2 input_max(input_min.x + kInputWidth, input_min.y + kInputHeight);
+        std::string accessible_value;
+        if (ui::a11y::consumeValue("font_family_input", accessible_value)) {
+            std::snprintf(font_name_input, sizeof(font_name_input), "%s", accessible_value.c_str());
+            font_editor_open = true;
+            font_suggestion_highlight = 0;
+            font_dropdown_first = 0;
+            font_dropdown_wheel = 0.0f;
+        }
         if (!font_editor_open) {
             std::snprintf(font_name_input, sizeof(font_name_input), "%s", fonts.family_label.c_str());
             font_name_seed = fonts.family_label;
@@ -229,6 +247,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const float text_w = std::max(0.0f, input_min.x - 20.0f - text_x);
         const std::string title = ui::ellipsize(fonts, ui::type::Heading, "字体", text_w);
         ui::textMid(dl, fonts, ui::type::Heading, text_x, center_y, ui::color::Ink, title);
+        ui::a11y::addStaticText("font_title", "字体", {text_x, center_y - 14.0f, std::min(text_w, 80.0f), 28.0f});
 
         bool reset_clicked = false;
         if (font_prefs.hasCustom()) {
@@ -276,6 +295,9 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const bool activated = ImGui::IsItemActivated();
         if (activated || active)
             font_editor_open = true;
+        ui::a11y::addTextField("font_family_input", "字体", font_name_input,
+                               {input_min.x, input_min.y, kInputWidth, kInputHeight}, true, font_editor_open,
+                               "输入字体名筛选本机字体");
         if (font_editor_open)
             dl->AddRect(input_min, input_max, ui::color::Cyan, 11.0f, 0, 1.5f);
 
@@ -361,12 +383,16 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
                 ui::textCenter(dl, fonts, ui::type::Caption,
                                ImVec2((drop_min.x + drop_max.x) * 0.5f, drop_min.y + list_height * 0.5f),
                                ui::color::Muted, "没有匹配的字体");
+                ui::a11y::addStaticText("font_no_matches", "没有匹配的字体", {drop_min.x, drop_min.y, kDropdownWidth, list_height});
             } else {
                 for (int row = 0; row < visible; ++row) {
                     const int index = first + row;
                     const ImVec2 option_min(drop_min.x + kListPad, drop_min.y + kListPad + static_cast<float>(row) * kRowHeight);
                     const ImVec2 option_max(drop_max.x - kListPad, option_min.y + kRowHeight - 2.0f);
                     const std::string option_id = "##font_family_option_" + std::to_string(index);
+                    ui::a11y::addButton(option_id, *matches[static_cast<size_t>(index)],
+                                        {option_min.x, option_min.y, option_max.x - option_min.x, option_max.y - option_min.y},
+                                        true, index == font_suggestion_highlight);
                     const ui::ButtonState state = ui::hitButton(option_id.c_str(), option_min, option_max - option_min, true);
                     if (state.hovered)
                         font_suggestion_highlight = index;

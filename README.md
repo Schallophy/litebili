@@ -20,6 +20,7 @@
 - **浏览体验**：封面始终按 16:9 完整显示，窗口高度不足时网格可纵向滚动；封面与头像在后台下载并解码，UI 线程只上传 Metal 纹理；点击视频卡片在默认浏览器打开视频页。
 - **设置页**：侧栏只保留内容导航与底部“设置”，外观、账号状态和字体入口收进设置页。可在设置页切换跟随系统 / 浅色 / 深色，扫码登录 / 退出登录，或修改正文字体。
 - **字体输入与切换**：当前字体家族名直接显示在设置页的输入框内，点击后输入即可筛选本机字体；候选列表支持鼠标点击、滚轮 / 触控板滚动、方向键与 Enter。选择后自动匹配家族内的常规与粗体字重，单字重由 FreeType 合成粗体；自定义字体缺少的中文字形自动用苹方补齐，设置保存在本机并在下次启动时恢复。所有正文字体统一使用 0.8em 上行 / 0.2em 下行的纵向度量，自绘文字再按实际墨迹外框的光学中心定位，切换字体时基线与墨迹中心不再上下漂移，只改变字宽和字形轮廓。
+- **辅助功能与自动化**：自绘界面逐帧同步到 macOS Accessibility 树，提供 `AXGroup` / `AXButton` / `AXTextField` / `AXStaticText` / `AXLink` 节点、稳定的 `AXIdentifier`、标签、值与屏幕坐标；VoiceOver 与 CUA 可以用角色 + 标题定位，并通过 `AXPress` / `AXSetValue` 操作真实控件。
 
 应用内播放、搜索、动态、收藏、评论、私信等不在第一版范围内。
 
@@ -80,6 +81,7 @@ src/
   app_impl.h               AppImpl 内部声明（控制器与绘制层共用）
   app_feed.cpp             首页批次控制器：启动、预载、翻批、换一批
   app_auth.cpp             账号验证、扫码登录、会话保存与失效
+  accessibility.*           系统 UI tree 的每帧语义快照与 AXPress / AXSetValue 排队
   app_fonts.cpp            字体设置状态：选择、校验、保存、回退与重载请求
   app_ui_chrome.cpp        根窗口、侧栏、头像、Toast
   app_ui_home.cpp          首页排版、批次导航条、卡片网格、错误态
@@ -106,7 +108,7 @@ src/
 assets/                    AppIcon.icon / Assets.car / AppIcon.icns、双主题透明 BrandMark、Lucide 图标字体与许可证
 scripts/generate_icon.py   用 Pillow 几何绘制图标并调用 iconutil
 tests/
-  test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好 / 外观设置存储、字体枚举与统一度量、Tooltip 定位与时序
+  test_core.cpp            批次状态机、WBI、解析、会话 / 字体偏好 / 外观设置存储、字体枚举与统一度量、Accessibility 快照与模态过滤、Tooltip 定位与时序
 docs/
   architecture.md          线程模型、状态机与登录流程
   batch-navigation.md      批次导航规格与边界行为

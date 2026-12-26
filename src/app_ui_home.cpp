@@ -1,4 +1,5 @@
 #include "app_impl.h"
+#include "accessibility.h"
 #include "format.h"
 #include "platform.h"
 #include "texture_cache.h"
@@ -25,14 +26,18 @@ void AppImpl::drawMain(ImDrawList* dl, ImVec2 display, double now)
     const float top = 26.0f;
 
     dl->AddRectFilled(ImVec2(kRailWidth, 0), display, ui::color::Canvas);
+    const char* title = active_kind == FeedKind::Recommend ? "首页" : "热门";
+    ui::a11y::GroupScope main_group("main_content", title, {kRailWidth, 0.0f, std::max(0.0f, display.x - kRailWidth), display.y});
 
     // 标题与日期
-    const char* title = active_kind == FeedKind::Recommend ? "首页" : "热门";
     ui::textMid(dl, fonts, ui::type::PageTitle, x0, top + ui::type::PageTitle.size * 0.5f + 1.0f,
                 ui::color::Ink, title);
+    ui::a11y::addStaticText("page_title", title,
+                            {x0, top, ui::measureWidth(fonts, ui::type::PageTitle, title), ui::type::PageTitle.size});
     const std::string date = formatDateLabel(std::time(nullptr));
     const float date_w = ui::measureWidth(fonts, ui::type::BodySmall, date);
     ui::textMid(dl, fonts, ui::type::BodySmall, x1 - date_w, top + 20.0f, ui::color::Muted, date);
+    ui::a11y::addStaticText("page_date", date, {x1 - date_w, top + 9.0f, date_w, ui::type::BodySmall.size});
 
     // 批次导航条与右侧状态
     const float bar_y = 88.0f;
@@ -120,6 +125,7 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
             + std::to_string(feed.batchCount()) + " 批";
         const float w = ui::measureWidth(fonts, ui::type::Meta, batch);
         ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, batch);
+        ui::a11y::addStaticText("batch_counter", batch, {cursor - w, center_y - 11.0f, w, 22.0f});
         cursor -= w + 16.0f;
         dl->AddLine(ImVec2(cursor, center_y - 7.0f), ImVec2(cursor, center_y + 7.0f), ui::color::LineStrong, 1.0f);
         cursor -= 16.0f;
@@ -168,6 +174,7 @@ void AppImpl::drawBatchStatus(ImDrawList* dl, FeedSession& session, float right_
         dl->AddCircleFilled(ImVec2(dot_x, center_y), 6.0f, ui::withAlpha(dot_color, 0.16f * alpha));
     dl->AddCircleFilled(ImVec2(dot_x, center_y), 3.5f, ui::withAlpha(dot_color, pulse ? alpha : 1.0f));
     ui::textMid(dl, fonts, ui::type::Meta, cursor - w, center_y, ui::color::Muted, status);
+    ui::a11y::addStaticText("batch_status", status, {dot_x - 6.0f, center_y - 11.0f, cursor - dot_x + 6.0f, 22.0f});
 }
 
 void AppImpl::drawGrid(ImDrawList* dl, FeedSession& session, float x0, float top, float width, float height, double now)
@@ -226,6 +233,15 @@ void AppImpl::drawCard(ImDrawList* dl, const VideoItem& video, size_t queue_inde
 
     const float card_height = cover_height + kCardTextBlockHeight;
     const std::string id = "##card_" + std::to_string(queue_index) + "_" + video.bvid;
+    const float card_left = std::max(pos.x, clip_min.x);
+    const float card_top = std::max(pos.y, clip_min.y);
+    const float card_right = std::min(pos.x + card_width, clip_max.x);
+    const float card_bottom = std::min(pos.y + card_height, clip_max.y);
+    if (card_right > card_left && card_bottom > card_top) {
+        const std::string author_label = video.author.empty() ? "未知 UP 主" : video.author;
+        ui::a11y::addLink(id, video.title, author_label,
+                          {card_left, card_top, card_right - card_left, card_bottom - card_top}, true);
+    }
     const ui::ButtonState state = ui::hitButtonClipped(id.c_str(), pos, ImVec2(card_width, card_height),
                                                        clip_min, clip_max, true);
 
@@ -342,8 +358,10 @@ void AppImpl::drawErrorState(ImDrawList* dl, FeedSession& session, float x0, flo
 
     const std::string title = active_kind == FeedKind::Recommend ? "首页加载失败" : "热门加载失败";
     ui::textCenter(dl, fonts, ui::type::SectionTitle, ImVec2(cx, py + 108.0f), ui::color::Ink, title);
+    ui::a11y::addStaticText("feed_error_title", title, {cx - 180.0f, py + 94.0f, 360.0f, ui::type::SectionTitle.size});
 
     const std::string message = session.error.empty() ? "网络连接失败，请检查网络后重试" : session.error;
+    ui::a11y::addStaticText("feed_error_message", message, {cx - (panel_w - 84.0f) * 0.5f, py + 133.0f, panel_w - 84.0f, 48.0f});
     const std::vector<std::string> lines = ui::wrapText(fonts, ui::type::Body, message, panel_w - 84.0f, 2);
     for (size_t i = 0; i < lines.size(); ++i) {
         ui::textCenter(dl, fonts, ui::type::Body,

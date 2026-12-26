@@ -31,6 +31,7 @@ add_library(litebili_core STATIC
     src/storage.cpp
     src/control.cpp
     src/appearance_prefs.cpp
+    src/accessibility.cpp
     src/font_catalog.cpp
     src/font_prefs.cpp
     src/image_loader.cpp

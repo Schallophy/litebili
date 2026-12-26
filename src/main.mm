@@ -3,6 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "app.h"
+#include "accessibility.h"
 #include "control.h"
 #include "imgui.h"
 #include "imgui_impl_metal.h"
@@ -20,6 +21,66 @@
 #include <string>
 
 @class LiteBiliView;
+
+// 自绘的 ImGui 控件不会自动出现在 macOS Accessibility 树里。
+// 每个原生元素只保存稳定 ID；AXPress / AXSetValue 排队后由下一帧真实控件消费。
+@interface LiteBiliAXElement : NSAccessibilityElement
+@property (nonatomic, copy) NSString* actionId;
+@property (nonatomic, assign) BOOL editable;
+- (void)setPublishedValue:(NSString*)value;
+@end
+
+@implementation LiteBiliAXElement
+
+- (BOOL)isAccessibilityElement
+{
+    return YES;
+}
+
+- (void)setAccessibilityValue:(id)value
+{
+    // AXSetValue 是外部写入：只排队，下一帧由真实输入框消费。
+    if (self.editable && [value isKindOfClass:[NSString class]] && self.actionId.length > 0) {
+        ui::a11y::requestValue(self.actionId.UTF8String, [(NSString*)value UTF8String]);
+        return;
+    }
+    [super setAccessibilityValue:value];
+}
+
+// 发布快照时写回展示值，不能走上面的外部写入入口。
+- (void)setPublishedValue:(NSString*)value
+{
+    [super setAccessibilityValue:value];
+}
+
+@end
+
+// 只有按钮和链接继承这一层，因此静态文本 / 分组不会对外宣称支持 AXPress。
+@interface LiteBiliAXPressableElement : LiteBiliAXElement
+@end
+
+@implementation LiteBiliAXPressableElement
+
+- (NSArray<NSString*>*)accessibilityActionNames
+{
+    return @[NSAccessibilityPressAction];
+}
+
+- (BOOL)accessibilityPerformPress
+{
+    if (self.actionId.length == 0)
+        return NO;
+    ui::a11y::requestPress(self.actionId.UTF8String);
+    return YES;
+}
+
+- (void)accessibilityPerformAction:(NSString*)action
+{
+    if ([action isEqualToString:NSAccessibilityPressAction])
+        [self accessibilityPerformPress];
+}
+
+@end
 
 namespace {
 
@@ -114,6 +175,8 @@ void renderNativeFrame(NativeContext* context);
 
 @interface LiteBiliView : NSView <CALayerDelegate>
 @property (nonatomic, assign) NativeContext* nativeContext;
+@property (nonatomic, strong) NSMutableDictionary<NSString*, LiteBiliAXElement*>* axCache;
+@property (nonatomic, strong) NSArray<LiteBiliAXElement*>* axChildren;
 @end
 
 @implementation LiteBiliView
@@ -126,6 +189,31 @@ void renderNativeFrame(NativeContext* context);
 - (BOOL)isOpaque
 {
     return YES;
+}
+
+- (BOOL)isAccessibilityElement
+{
+    return YES;
+}
+
+- (NSString*)accessibilityRole
+{
+    return NSAccessibilityGroupRole;
+}
+
+- (NSString*)accessibilityLabel
+{
+    return @"LiteBili";
+}
+
+- (NSString*)accessibilityIdentifier
+{
+    return @"litebili.window";
+}
+
+- (NSArray<LiteBiliAXElement*>*)accessibilityChildren
+{
+    return self.axChildren ?: @[];
 }
 
 - (void)displayLayer:(CALayer*)layer
@@ -191,6 +279,94 @@ MTLClearColor clearColor(ImU32 color)
                              ((color >> IM_COL32_B_SHIFT) & 0xFF) / 255.0, 1.0);
 }
 
+NSString* accessibilityRole(ui::a11y::Role role)
+{
+    switch (role) {
+    case ui::a11y::Role::Group: return NSAccessibilityGroupRole;
+    case ui::a11y::Role::Button: return NSAccessibilityButtonRole;
+    case ui::a11y::Role::TextField: return NSAccessibilityTextFieldRole;
+    case ui::a11y::Role::StaticText: return NSAccessibilityStaticTextRole;
+    case ui::a11y::Role::Link: return NSAccessibilityLinkRole;
+    }
+    return NSAccessibilityGroupRole;
+}
+
+void publishAccessibility(NativeContext* context)
+{
+    LiteBiliView* view = context ? context->view : nil;
+    NSWindow* window = context ? context->window : nil;
+    if (!view || !window)
+        return;
+    if (!view.axCache)
+        view.axCache = [NSMutableDictionary dictionary];
+
+    const std::vector<ui::a11y::Node>& nodes = ui::a11y::nodes();
+    NSMutableDictionary<NSString*, LiteBiliAXElement*>* next =
+        [NSMutableDictionary dictionaryWithCapacity:nodes.size()];
+    NSMutableArray<LiteBiliAXElement*>* root = [NSMutableArray arrayWithCapacity:nodes.size()];
+    NSMutableDictionary<NSString*, NSMutableArray<LiteBiliAXElement*>*>* childLists =
+        [NSMutableDictionary dictionaryWithCapacity:nodes.size()];
+    const CGFloat height = view.bounds.size.height;
+
+    for (const ui::a11y::Node& node : nodes) {
+        NSString* key = [NSString stringWithUTF8String:node.id.c_str()];
+        if (!key || next[key] != nil)
+            continue;
+        const bool pressable = (node.role == ui::a11y::Role::Button || node.role == ui::a11y::Role::Link) && node.enabled;
+        LiteBiliAXElement* element = view.axCache[key];
+        if (!element || pressable != [element isKindOfClass:[LiteBiliAXPressableElement class]]) {
+            element = pressable ? [[LiteBiliAXPressableElement alloc] init] : [[LiteBiliAXElement alloc] init];
+        }
+        next[key] = element;
+        childLists[key] = [NSMutableArray array];
+
+        element.actionId = key;
+        element.accessibilityRole = accessibilityRole(node.role);
+        element.accessibilityIdentifier = key;
+        element.editable = node.role == ui::a11y::Role::TextField && node.editable && node.enabled;
+
+        NSString* label = node.label.empty() ? nil : [NSString stringWithUTF8String:node.label.c_str()];
+        NSString* value = node.value.empty() ? nil : [NSString stringWithUTF8String:node.value.c_str()];
+        NSString* help = node.help.empty() ? nil : [NSString stringWithUTF8String:node.help.c_str()];
+        element.accessibilityLabel = label;
+        element.accessibilityTitle = (node.role == ui::a11y::Role::StaticText) ? nil : label;
+        [element setPublishedValue:value];
+        element.accessibilityHelp = help;
+        element.accessibilityEnabled = @(node.enabled);
+        element.accessibilitySelected = @(node.selected);
+
+        // ImGui 使用左上原点的视口点坐标；AXFrame 使用主屏左下原点的屏幕点坐标。
+        NSRect local = NSMakeRect(node.frame.x, height - node.frame.y - node.frame.h, node.frame.w, node.frame.h);
+        NSRect in_window = [view convertRect:local toView:nil];
+        element.accessibilityFrame = [window convertRectToScreen:in_window];
+    }
+
+    // 第二遍建立 parent / children：控件必须挂在语义分组下，分组再挂到根视图。
+    for (const ui::a11y::Node& node : nodes) {
+        NSString* key = [NSString stringWithUTF8String:node.id.c_str()];
+        LiteBiliAXElement* element = key ? next[key] : nil;
+        if (!element)
+            continue;
+        LiteBiliAXElement* parent = nil;
+        if (!node.parent.empty()) {
+            NSString* parent_key = [NSString stringWithUTF8String:node.parent.c_str()];
+            parent = parent_key ? next[parent_key] : nil;
+        }
+        if (parent) {
+            [childLists[parent.actionId] addObject:element];
+            element.accessibilityParent = parent;
+        } else {
+            [root addObject:element];
+            element.accessibilityParent = view;
+        }
+    }
+    for (NSString* key in next) {
+        next[key].accessibilityChildren = childLists[key];
+    }
+    view.axChildren = root;
+    view.axCache = next;
+}
+
 bool canRender(const NativeContext& context)
 {
     NSWindow* window = context.window;
@@ -236,6 +412,7 @@ void renderNativeFrame(NativeContext* context)
     ImGui_ImplOSX_NewFrame(view);
     ImGui::NewFrame();
     context->app->update();
+    publishAccessibility(context);
     ImGui::Render();
     ImGui_ImplMetal_RenderDrawData(ImGui::GetDrawData(), command_buffer, encoder);
     [encoder popDebugGroup];

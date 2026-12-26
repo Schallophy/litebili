@@ -1,4 +1,5 @@
 #include "appearance_prefs.h"
+#include "accessibility.h"
 #include "batch_feed.h"
 #include "bilibili.h"
 #include "font_catalog.h"
@@ -733,6 +734,56 @@ void testFontMetrics()
     }
 }
 
+void testAccessibilitySnapshot()
+{
+    using namespace ui::a11y;
+    beginFrame();
+    pushGroup("sidebar", "侧边栏", {0.0f, 0.0f, 220.0f, 700.0f});
+    addButton("##nav_settings", "设置", {14.0f, 600.0f, 184.0f, 48.0f}, true, true);
+    popGroup();
+    pushGroup("main", "首页", {220.0f, 0.0f, 1140.0f, 700.0f});
+    addLink("##card_0_BV1", "标题", "UP 主", {250.0f, 150.0f, 260.0f, 220.0f});
+    popGroup();
+    endFrame();
+    CHECK(nodes().size() == 4);
+    CHECK(nodes()[1].id == "nav_settings");
+    CHECK(nodes()[1].parent == "sidebar");
+    CHECK(nodes()[1].role == Role::Button);
+    CHECK(nodes()[1].selected);
+    CHECK(nodes()[3].role == Role::Link);
+    CHECK(nodes()[3].value == "UP 主");
+
+    // AXPress / AXSetValue 排队，下一帧由真实控件按规范 ID 消费。
+    requestPress("##nav_settings");
+    CHECK(!consumePress("nav_popular"));
+    CHECK(consumePress("##nav_settings"));
+    CHECK(!consumePress("##nav_settings"));
+    requestValue("font_family_input", "Songti SC");
+    std::string value;
+    CHECK(consumeValue("##font_family_input", value));
+    CHECK(value == "Songti SC");
+    CHECK(!consumeValue("font_family_input", value));
+    requestPress("stale_action");
+    endFrame();
+    CHECK(!consumePress("stale_action"));
+
+    // 模态打开时，系统树只发布模态分组及其后代，避免点到遮罩下面的页面。
+    beginFrame();
+    pushGroup("main", "首页", {0.0f, 0.0f, 100.0f, 100.0f});
+    addButton("background", "后台按钮", {0.0f, 0.0f, 100.0f, 100.0f});
+    popGroup();
+    pushGroup("login_dialog", "扫码登录", {100.0f, 100.0f, 400.0f, 300.0f}, true);
+    addButton("login_close", "关闭", {460.0f, 110.0f, 32.0f, 32.0f});
+    addStaticText("login_status", "等待扫码", {120.0f, 300.0f, 160.0f, 24.0f});
+    popGroup();
+    endFrame();
+    CHECK(nodes().size() == 3);
+    CHECK(nodes()[0].id == "login_dialog");
+    CHECK(nodes()[1].parent == "login_dialog");
+    CHECK(nodes()[2].role == Role::StaticText);
+    CHECK(nodes()[2].value == "等待扫码");
+}
+
 void testTooltipLogic()
 {
     using namespace tooltip_logic;
@@ -943,6 +994,7 @@ int main()
         {"font preferences", testFontPreferences},
         {"font catalog", testFontCatalog},
         {"font metrics", testFontMetrics},
+        {"accessibility snapshot", testAccessibilitySnapshot},
         {"appearance preferences", testAppearancePreferences},
         {"tooltip placement and timing", testTooltipLogic},
     };

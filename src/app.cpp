@@ -1,4 +1,5 @@
 #include "app_impl.h"
+#include "accessibility.h"
 
 #include "image_decode.h"
 
@@ -259,6 +260,7 @@ void AppImpl::setAppearanceMode(AppearanceMode mode)
 
 void AppImpl::update()
 {
+    ui::a11y::beginFrame();
     ui::tooltip::beginFrame();
     if (appearance_mode == AppearanceMode::System) {
         const bool dark = platform::applicationUsesDarkAppearance();
@@ -303,6 +305,7 @@ void AppImpl::update()
         drawFontOverlay(io.DisplaySize, now);
     ui::tooltip::draw(fonts, ImGui::GetForegroundDrawList(), io.DisplaySize, now);
     drawToast(ImGui::GetForegroundDrawList(), io.DisplaySize, now);
+    ui::a11y::endFrame();
 }
 
 App::App(TextureCache& textures, ui::Fonts fonts, FontPreferences font_prefs, AppOptions options)

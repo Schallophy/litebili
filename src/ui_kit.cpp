@@ -1,4 +1,5 @@
 #include "ui_kit.h"
+#include "accessibility.h"
 #include "font_catalog.h"
 #include "font_metrics.h"
 #include "imgui_freetype.h"
@@ -762,7 +763,9 @@ ui::ButtonState hitButton(const char* id, ImVec2 pos, ImVec2 size, bool enabled)
     state.hovered = !ImGui::GetIO().AppFocusLost && ImGui::IsItemHovered();
     state.active = enabled && ImGui::IsItemActive();
     state.focused = ImGui::IsItemFocused();
-    state.pressed = enabled && activated;
+    // 系统 UI tree 的 AXPress 与鼠标点击走同一条处理路径；禁用时不消费，避免延后误触。
+    const bool accessibility_pressed = enabled && a11y::consumePress(id);
+    state.pressed = enabled && (activated || accessibility_pressed);
     if (enabled && state.hovered)
         ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     return state;
@@ -903,6 +906,14 @@ ButtonResult button(const Fonts& fonts, const char* id, ImVec2 pos, const Button
     if (!spec.tooltip.empty() && (hit.hovered || hit.focused)) {
         ::ui::tooltip::submit(ImGui::GetItemID(), result.min, result.max, hit.hovered, hit.focused,
                               spec.tooltip);
+    }
+    std::string_view accessible_label = spec.label;
+    if (accessible_label.empty())
+        accessible_label = spec.tooltip.label;
+    if (!accessible_label.empty()) {
+        a11y::addButton(id, accessible_label,
+                        a11y::Rect{pos.x, pos.y, width, height},
+                        spec.enabled && !spec.busy, false, spec.tooltip.detail);
     }
     return result;
 }
