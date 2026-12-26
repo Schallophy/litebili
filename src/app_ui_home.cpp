@@ -16,7 +16,7 @@
 namespace {
 
 constexpr float kCardTextBlockHeight = 104.0f;
-constexpr float kBatchBarWidth = 312.0f;
+constexpr float kBatchBarWidth = 160.0f;
 constexpr float kBatchBarHeight = 44.0f;
 constexpr float kBatchBarTop = 88.0f;
 constexpr float kGridTop = 152.0f;
@@ -84,10 +84,9 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
         || feed.queuedAction() == QueuedAction::Next;
 
     ui::ButtonSpec prev;
-    prev.label = "上一批";
     prev.leading_icon = ui::Icon::ChevronLeft;
     prev.style = ui::ButtonStyle::GhostLight;
-    prev.width = 96.0f;
+    prev.width = 48.0f;
     prev.height = 36.0f;
     prev.enabled = feed.canGoPrev();
     prev.tooltip.label = "上一批";
@@ -96,29 +95,27 @@ void AppImpl::drawBatchBar(ImDrawList* dl, FeedSession& session, ImVec2 origin, 
         onPrev(session);
 
     ui::ButtonSpec refresh;
-    refresh.label = "换一批";
     refresh.leading_icon = ui::Icon::Refresh;
     refresh.style = ui::ButtonStyle::Primary;
-    refresh.width = 108.0f;
+    refresh.width = 48.0f;
     refresh.height = 36.0f;
     refresh.enabled = !feed.empty() && (!busy || refresh_spinning);
     refresh.busy = refresh_spinning;
     refresh.tooltip.label = "换一批";
     refresh.tooltip.shortcut = "⌘ R";
-    if (ui::button(fonts, "##batch_refresh", origin + ImVec2(102.0f, 4.0f), refresh, now).pressed)
+    if (ui::button(fonts, "##batch_refresh", origin + ImVec2(56.0f, 4.0f), refresh, now).pressed)
         onRefresh(session);
 
     ui::ButtonSpec next;
-    next.label = "下一批";
     next.trailing_icon = ui::Icon::ChevronRight;
     next.style = ui::ButtonStyle::GhostLight;
-    next.width = 96.0f;
+    next.width = 48.0f;
     next.height = 36.0f;
     next.enabled = !feed.empty() && (!busy || next_spinning);
     next.busy = next_spinning;
     next.tooltip.label = "下一批";
     next.tooltip.shortcut = "⌘ →";
-    if (ui::button(fonts, "##batch_next", origin + ImVec2(212.0f, 4.0f), next, now).pressed)
+    if (ui::button(fonts, "##batch_next", origin + ImVec2(108.0f, 4.0f), next, now).pressed)
         onNext(session);
 }
 
@@ -178,8 +175,8 @@ void AppImpl::drawBatchCounter(ImDrawList* dl, const BatchFeed& feed, float cent
 {
     if (feed.empty())
         return;
-    const std::string batch = "第 " + std::to_string(feed.currentIndex() + 1) + " / "
-        + std::to_string(feed.batchCount()) + " 批";
+    const std::string batch = std::to_string(feed.currentIndex() + 1) + " / "
+        + std::to_string(feed.batchCount());
     const float w = ui::measureWidth(fonts, ui::type::Meta, batch);
     ui::textMid(dl, fonts, ui::type::Meta, center_x - w * 0.5f, center_y, ui::color::Muted, batch);
     ui::a11y::addStaticText("batch_counter", batch, {center_x - w * 0.5f, center_y - 11.0f, w, 22.0f});
