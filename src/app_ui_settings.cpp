@@ -220,8 +220,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         constexpr float kInputHeight = 40.0f;
         const ImVec2 input_min(row_right - kInputWidth, center_y - kInputHeight * 0.5f);
         const ImVec2 input_max(input_min.x + kInputWidth, input_min.y + kInputHeight);
-        const bool was_active = font_name_was_active;
-        if (!was_active) {
+        if (!font_editor_open) {
             std::snprintf(font_name_input, sizeof(font_name_input), "%s", fonts.family_label.c_str());
             font_name_seed = fonts.family_label;
         }
@@ -246,10 +245,10 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         }
 
         const bool hovering_input = ImGui::IsMouseHoveringRect(input_min, input_max);
-        const ImU32 input_border = was_active ? ui::color::Cyan
+        const ImU32 input_border = font_editor_open ? ui::color::Cyan
             : (hovering_input ? ui::color::LineStrong : ui::color::Line);
         dl->AddRectFilled(input_min, input_max, ui::color::SurfaceAlt, 11.0f);
-        dl->AddRect(input_min, input_max, input_border, 11.0f, 0, was_active ? 1.5f : 1.0f);
+        dl->AddRect(input_min, input_max, input_border, 11.0f, 0, font_editor_open ? 1.5f : 1.0f);
 
         char before_input[128];
         std::snprintf(before_input, sizeof(before_input), "%s", font_name_input);
@@ -274,19 +273,13 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
 
         const bool active = ImGui::IsItemActive();
         const bool activated = ImGui::IsItemActivated();
-        const bool deactivated = ImGui::IsItemDeactivated();
-        if (active)
+        if (activated || active)
+            font_editor_open = true;
+        if (font_editor_open)
             dl->AddRect(input_min, input_max, ui::color::Cyan, 11.0f, 0, 1.5f);
 
         const bool changed = std::strcmp(before_input, font_name_input) != 0;
         if (activated || changed) {
-            font_dropdown_suppressed = false;
-            font_suggestion_highlight = 0;
-            font_dropdown_first = 0;
-            font_dropdown_wheel = 0.0f;
-        }
-        if (deactivated) {
-            font_dropdown_suppressed = false;
             font_suggestion_highlight = 0;
             font_dropdown_first = 0;
             font_dropdown_wheel = 0.0f;
@@ -296,7 +289,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const std::string lower_query = lowercaseAscii(query);
         const bool pristine = std::strcmp(font_name_input, font_name_seed.c_str()) == 0;
         std::vector<const std::string*> matches;
-        if (active) {
+        if (font_editor_open) {
             matches.reserve(installed_font_families.size());
             for (const std::string& family : installed_font_families) {
                 if (pristine || query.empty() || lowercaseAscii(family).find(lower_query) != std::string::npos)
@@ -311,7 +304,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const int max_first = std::max(0, total_matches - visible_count);
         font_dropdown_first = std::clamp(font_dropdown_first, 0, max_first);
 
-        if (active && total_matches > 0) {
+        if (font_editor_open && total_matches > 0) {
             int highlight = font_suggestion_highlight;
             if (ImGui::IsKeyPressed(ImGuiKey_DownArrow, true))
                 highlight = (highlight + 1) % total_matches;
@@ -328,7 +321,8 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         }
 
         int clicked_index = -1;
-        const bool show_dropdown = active && !font_dropdown_suppressed;
+        bool pointer_in_dropdown = false;
+        const bool show_dropdown = font_editor_open;
         if (show_dropdown) {
             constexpr float kRowHeight = 36.0f;
             constexpr float kListPad = 4.0f;
@@ -338,10 +332,11 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             const float list_height = kListPad * 2.0f + (visible > 0 ? static_cast<float>(visible) * kRowHeight : 38.0f);
             const ImVec2 drop_min(row_right - kDropdownWidth, input_max.y + 8.0f);
             const ImVec2 drop_max(drop_min.x + kDropdownWidth, drop_min.y + list_height);
+            pointer_in_dropdown = ImGui::IsMouseHoveringRect(drop_min, drop_max);
 
             // 滚轮按行滚动可见窗口；触控板的精确小增量先累计，再折算为整行。
             ImGuiIO& io = ImGui::GetIO();
-            if (total > visible && ImGui::IsMouseHoveringRect(drop_min, drop_max) && io.MouseWheel != 0.0f) {
+            if (total > visible && pointer_in_dropdown && io.MouseWheel != 0.0f) {
                 font_dropdown_wheel -= io.MouseWheel;
                 const int steps = static_cast<int>(font_dropdown_wheel);
                 if (steps != 0) {
@@ -408,30 +403,22 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         if (chosen_index >= 0 && chosen_index < static_cast<int>(matches.size())) {
             const std::string chosen = *matches[static_cast<size_t>(chosen_index)];
             applyFontFamilyName(chosen);
-            std::snprintf(font_name_input, sizeof(font_name_input), "%s", chosen.c_str());
-            font_name_seed = chosen;
             blur_requested = true;
-        } else if (active && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        } else if (font_editor_open && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
             blur_requested = true;
         }
-        if (reset_clicked) {
-            font_name_input[0] = '\0';
+        if (reset_clicked)
+            blur_requested = true;
+        if (font_editor_open && ImGui::IsMouseClicked(ImGuiMouseButton_Left)
+            && !hovering_input && !pointer_in_dropdown) {
             blur_requested = true;
         }
         if (blur_requested) {
             ImGui::ClearActiveID();
-            font_dropdown_suppressed = false;
+            font_editor_open = false;
             font_suggestion_highlight = 0;
             font_dropdown_first = 0;
             font_dropdown_wheel = 0.0f;
         }
-
-        if (!active || blur_requested) {
-            font_dropdown_suppressed = false;
-            font_suggestion_highlight = 0;
-            font_dropdown_first = 0;
-            font_dropdown_wheel = 0.0f;
-        }
-        font_name_was_active = active && !blur_requested;
     }
 }

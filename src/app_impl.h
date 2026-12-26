@@ -307,8 +307,7 @@ struct AppImpl {
     bool installed_font_families_loaded = false;
     char font_name_input[128] = {};
     std::string font_name_seed;
-    bool font_name_was_active = false;
-    bool font_dropdown_suppressed = false;
+    bool font_editor_open = false;
     int font_suggestion_highlight = 0;
     int font_dropdown_first = 0;
     float font_dropdown_wheel = 0.0f;
