@@ -43,7 +43,7 @@ void AppImpl::drawSidebar(ImDrawList* dl, ImVec2 display, double now)
     if (brand_texture != ImTextureID_Invalid) {
         constexpr float kBrandWidth = 80.0f;
         constexpr float kBrandAspect = 608.0f / 540.0f; // 与 BrandMark.png 的裁切尺寸一致
-        const ImVec2 brand_min(24.0f, 44.0f);
+        const ImVec2 brand_min((kRailWidth - kBrandWidth) * 0.5f, 44.0f);
         dl->AddImage(brand_texture, brand_min, brand_min + ImVec2(kBrandWidth, kBrandWidth / kBrandAspect));
     }
 
