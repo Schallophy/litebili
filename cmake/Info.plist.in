@@ -28,6 +28,8 @@
     <string>public.app-category.entertainment</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac</key>
+    <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

@@ -43,6 +43,7 @@ main.mm（原生 AppKit / Cocoa + Metal 窗口与渲染循环）
 - 透明标题栏被全尺寸内容视图覆盖，顶部 28pt 由 `LiteBiliView mouseDown:` 接管：双击时读取 `AppleActionOnDoubleClick`，`Minimize` 调 `performMiniaturize:`，`None` 忽略，其余按系统默认调用 `performZoom:` 在标准窗口与当前尺寸间切换。主菜单“文件 → 关闭窗口”绑定 `performClose:` 与 `⌘W`。
 - **非活动窗口悬停与首次点击**：`LiteBiliView acceptsFirstMouse:` 返回 `YES`，其他应用处于前台时，首次点击本窗口既完成激活也直接送入 ImGui 命中。由于失焦后 AppKit 不再向本窗口投递 `mouseMoved`，`syncNativePointer()` 每帧从 `[NSEvent mouseLocation]` 读取真实指针，并用 `+[NSWindow windowNumberAtPoint:belowWindowWithWindowNumber:]` 确认本窗口确实位于指针最上层，再把视口坐标喂给 `io.AddMousePosEvent`；指针离开或被其他窗口遮挡时送入视口外。`hitButton()` 的 hover 不再被 `io.AppFocusLost` 屏蔽，因此失焦状态下指针移入可点击区域会立即出现悬停样式与手型光标，单击即可交互。失焦帧仍由 ImGui 清除键盘与按下状态，避免按键粘滞。
 - 窗口最小化、隐藏或完全被遮挡时 `canRender()` 返回 false，不调用 `nextDrawable`；timer 仍只做一次轻量检查。后台请求线程继续把结果放进 `AsyncState`，窗口重新可见后再消费；退出时不需要等待未完成的 HTTP 请求。
+- **关闭系统验证码自动填充启发式**：macOS 26 起，AppKit 默认给所有可输入文本的 App 挂上“隔空／信息验证码自动填充”启发式。ImGui 通过自定义 `NSTextInputClient` 接收输入，一旦字体输入框等获得焦点，系统就会按需拉起 `SafariPlatformSupport.Helper`，在活动监视器中显示为“自动填充 (LiteBili)”。该进程由 launchd 管理，App 存活期间结束它会被立刻重新拉起，且 LiteBili 没有任何验证码输入框。`cmake/Info.plist.in` 因此声明 `NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac = true`：只有显式标注 `NSTextContentTypeOneTimeCode` 的字段才启用验证码自动填充，普通输入框不再触发启发式扫描。它不影响中文输入法、键盘输入、扫码登录或剪贴板，也不写入任何 Keychain／凭据。
 
 ## Debug 模式（编译期隔离）
 
