@@ -64,7 +64,7 @@ UI 线程只做 ImGui 交互、绘制和 Metal 纹理上传。所有阻塞操作
 
 - 侧栏只保留品牌、`首页推荐` / `全站热门` 两个内容入口，以及底部常驻的 `设置`。账号卡片、单独的字体入口和版本号已从侧栏移除。
 - `AppImpl::settings_page` 控制主区域显示：`drawRoot()` 在首页与 `drawSettings()` 之间切换。点击顶部内容入口会退出设置页并切换到对应信息流；设置页不响应 `⌘R` / `⌘←` / `⌘→` 的批次快捷键。
-- `app_ui_settings.cpp` 绘制设置页：圆角面板内分三行。外观行控制跟随系统 / 浅色 / 深色；账号行显示未登录引导，或头像、用户名、验证状态与等级，按钮分别调用 `openLogin()` 与 `logout()`；字体行只显示当前字体家族名，右侧输入框用于按字体名搜索并应用字体。
+- `app_ui_settings.cpp` 绘制设置页：圆角面板内分三行。外观行控制跟随系统 / 浅色 / 深色；账号行显示未登录引导，或头像、用户名、验证状态与等级，按钮分别调用 `openLogin()` 与 `logout()`；字体行左侧只显示“字体”标题，当前字体家族名显示在右侧输入框内，点击后可直接输入新字体名搜索并应用。
 - 登录与字体仍复用原有覆盖层，不新增第二套弹窗或状态；设置页只作为入口与状态展示。
 
 ## 登录流程
@@ -99,8 +99,8 @@ tickLogin()  （每 ~2s，单飞）
 - **语义光学字号**：页面只使用 `ui::type::*` token（字重、光学字号、行高）。token 的 `size` 是最终渲染的光学像素，按苹方字形校准；不做运行时字体判断或全局缩放。
 - **控件字号**：`ui::button` 由高度映射到 `ButtonSmall` / `Button` / `ButtonLarge`；文字测量与换行也只接收 `Fonts + TypeStyle`。底层 `ImFont* + float` 只在 `ui_kit.cpp` 内部使用。
 - **字体选择与输入**：
-  - 设置页字体行副标题只显示 `Fonts::family_label`（纯家族名，例如 `PingFang SC`）。右侧 `InputTextWithHint` 是字体名搜索框，空输入时列出全部候选，输入时按大小写不敏感的包含关系过滤。
-  - 候选来自 CoreText 的 `platform::installedFontFamilies()`（排序并过滤隐藏字体）；浮层最多显示 6 行，鼠标滚轮 / 触控板按行滚动并显示细滚动条，`↑` / `↓` 移动高亮、`Enter` 应用、`Esc` 取消、鼠标点击直接应用。浮动列表覆盖在设置面板之上，不推动布局。
+  - 设置页字体行左侧只显示“字体”标题；当前家族名（`Fonts::family_label`，纯家族名如 `PingFang SC`）显示在右侧 `InputText` 中，不再在左侧重复显示。未聚焦时输入框回显当前家族；点击聚焦后全选文本，未修改时列出全部候选，开始输入后按大小写不敏感的包含关系过滤。
+  - 候选来自 CoreText 的 `platform::installedFontFamilies()`（排序并过滤隐藏字体）；浮层最多显示 6 行，鼠标滚轮 / 触控板按行滚动并显示细滚动条，`↑` / `↓` 移动高亮并自动滚入视野、`Enter` 应用、`Esc` 取消、鼠标点击直接应用。应用后清除输入框焦点并回显新家族；浮动列表覆盖在设置面板之上，不推动布局。
   - 选中后 `AppImpl::applyFontFamilyName()` 用 `platform::fontFilePathForFamily()` 找到字体文件，经 `font_catalog` 的 FreeType 枚举验证并解析常规 / 粗体 face；只有常规字重时使用 `ImGuiFreeTypeLoaderFlags_Bold` 合成粗体。偏好写入 `font-settings.json`，主循环在帧间调用 `ui::loadFonts()` 热重载。自定义字体时显示「恢复默认」，清空偏好并恢复系统默认。
   - 自定义字体作为主字体；加载时把苹方 Regular / Semibold 以 `MergeMode` 合并为其缺字兜底，因此非中文字体不会让中文界面出现空白。字体文件通过只读 `mmap` 打开，`FontFile` 按路径复用映射，映射由 `Fonts::font_files` 保持存活。
   - 旧的字体文件选择弹窗代码仍保留作 `LITEBILI_OPEN_FONTS` 本地检查入口，不再是设置页的默认交互。

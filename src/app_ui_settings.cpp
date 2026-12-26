@@ -1,5 +1,7 @@
 #include "app_impl.h"
 
+#include "imgui_internal.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -219,15 +221,16 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         const ImVec2 input_min(row_right - kInputWidth, center_y - kInputHeight * 0.5f);
         const ImVec2 input_max(input_min.x + kInputWidth, input_min.y + kInputHeight);
         const bool was_active = font_name_was_active;
-        if (!was_active)
-            font_name_input[0] = '\0';
+        if (!was_active) {
+            std::snprintf(font_name_input, sizeof(font_name_input), "%s", fonts.family_label.c_str());
+            font_name_seed = fonts.family_label;
+        }
 
         const float text_w = std::max(0.0f, input_min.x - 20.0f - text_x);
         const std::string title = ui::ellipsize(fonts, ui::type::Heading, "字体", text_w);
-        ui::textMid(dl, fonts, ui::type::Heading, text_x, row_y + 38.0f, ui::color::Ink, title);
-        const std::string detail = ui::ellipsize(fonts, ui::type::Caption, fonts.family_label, text_w);
-        ui::textMid(dl, fonts, ui::type::Caption, text_x, row_y + 67.0f, ui::color::Muted, detail);
+        ui::textMid(dl, fonts, ui::type::Heading, text_x, center_y, ui::color::Ink, title);
 
+        bool reset_clicked = false;
         if (font_prefs.hasCustom()) {
             ui::ButtonSpec reset_spec;
             reset_spec.label = "恢复默认";
@@ -238,8 +241,7 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
             if (ui::button(fonts, "##font_reset_default",
                            ImVec2(input_min.x - 8.0f - reset_spec.width, center_y - 20.0f), reset_spec).pressed) {
                 resetFontFamily();
-                font_name_input[0] = '\0';
-                font_dropdown_suppressed = true;
+                reset_clicked = true;
             }
         }
 
@@ -292,11 +294,12 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
 
         const std::string query = trimAscii(font_name_input);
         const std::string lower_query = lowercaseAscii(query);
+        const bool pristine = std::strcmp(font_name_input, font_name_seed.c_str()) == 0;
         std::vector<const std::string*> matches;
         if (active) {
             matches.reserve(installed_font_families.size());
             for (const std::string& family : installed_font_families) {
-                if (query.empty() || lowercaseAscii(family).find(lower_query) != std::string::npos)
+                if (pristine || query.empty() || lowercaseAscii(family).find(lower_query) != std::string::npos)
                     matches.push_back(&family);
             }
         }
@@ -401,28 +404,34 @@ void AppImpl::drawSettings(ImDrawList* dl, ImVec2 display, double now)
         int chosen_index = clicked_index;
         if (chosen_index < 0 && submitted && !matches.empty())
             chosen_index = font_suggestion_highlight;
+        bool blur_requested = false;
         if (chosen_index >= 0 && chosen_index < static_cast<int>(matches.size())) {
             const std::string chosen = *matches[static_cast<size_t>(chosen_index)];
             applyFontFamilyName(chosen);
-            font_name_input[0] = '\0';
-            font_dropdown_suppressed = true;
-            font_suggestion_highlight = 0;
-            font_dropdown_first = 0;
-            font_dropdown_wheel = 0.0f;
+            std::snprintf(font_name_input, sizeof(font_name_input), "%s", chosen.c_str());
+            font_name_seed = chosen;
+            blur_requested = true;
         } else if (active && ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
-            font_dropdown_suppressed = true;
-            font_name_input[0] = '\0';
-            font_dropdown_first = 0;
-            font_dropdown_wheel = 0.0f;
+            blur_requested = true;
         }
-
-        if (!active) {
+        if (reset_clicked) {
             font_name_input[0] = '\0';
+            blur_requested = true;
+        }
+        if (blur_requested) {
+            ImGui::ClearActiveID();
             font_dropdown_suppressed = false;
             font_suggestion_highlight = 0;
             font_dropdown_first = 0;
             font_dropdown_wheel = 0.0f;
         }
-        font_name_was_active = active;
+
+        if (!active || blur_requested) {
+            font_dropdown_suppressed = false;
+            font_suggestion_highlight = 0;
+            font_dropdown_first = 0;
+            font_dropdown_wheel = 0.0f;
+        }
+        font_name_was_active = active && !blur_requested;
     }
 }
